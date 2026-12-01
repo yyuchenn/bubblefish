@@ -5,6 +5,7 @@ import type {
   PluginLocalResourceImportToken,
   PluginLocalResourceSet,
 } from '../../generated/plugins';
+import { openDatabase } from '../indexed-db';
 import { resourcePath } from './package';
 import { newId } from './types';
 
@@ -268,15 +269,10 @@ export class ValidatedLocalResourceStorage implements LocalResourceStorage {
 }
 
 function database(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('bubblefish-local-resources', 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('imports', { keyPath: 'token' });
-      request.result.createObjectStore('sets');
-      request.result.createObjectStore('chunks');
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+  return openDatabase('bubblefish-local-resources', '插件本地资源存储', {
+    imports: { keyPath: 'token' },
+    sets: undefined,
+    chunks: undefined,
   });
 }
 const requestResult = <T>(request: IDBRequest<T>) =>

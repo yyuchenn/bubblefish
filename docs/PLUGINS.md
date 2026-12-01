@@ -150,13 +150,13 @@ Rust SDK 保留 `Plugin::handle`，提供 `context.request_id()`、`task_id()`�
 | `markers.list/get({projectId,imageId,markerId?})` | 完整标记列表／单个 `PluginMarker`，单个缺失返回 `null`               |
 | `markers.create/update/remove/reorder(input)`     | 标记 CRUD、几何、样式、RichText 及全量排序                           |
 | `translations.get({projectId,imageId,markerId})`  | 完整 `PluginRichText`                                                |
-| `translations.set({...target,value})`             | `value` 为纯字符串或完整 RichText                                    |
+| `translations.set({...target,value})`             | `value` 为纯字符串、完整 RichText 或 `{snippet}`                   |
 | `translations.clear(target)`                      | 清空人工译文                                                         |
 | `assistance.get(target)`                          | 完整辅助缓存，保留未知旧字段                                         |
 | `assistance.update({...target,patch,expected?})`  | 合并已知辅助字段，可附相关输入前置条件                               |
 | `assistance.clear(target)`                        | 清除四个已知辅助字段，保留未知字段                                   |
 
-以上实体接口都位于 `ctx.document`。`region` 使用 `{x,y,width,height}`，每项是归一化数值且矩形必须位于图片内。标记支持 `point` 与 `rectangle`；样式为 `{overlayText,horizontal}`。RichText 为 `{runs:[{text,marks}],raw?}`，marks 支持 `bold`、`italic`、`strike`、`emphasis`。修改 runs 后应去掉旧的 `raw`，让导出根据新内容编码。
+以上实体接口都位于 `ctx.document`。`region` 使用 `{x,y,width,height}`，每项是归一化数值且矩形必须位于图片内。标记支持 `point` 与 `rectangle`；样式为 `{overlayText,horizontal}`。RichText 的 `runs` 包含 `text`、`marks` 和可选的 `ruby: {group,text}`。marks 支持 `bold`、`italic`、`strike`、`emphasis`。普通字符串按字面文本写入，`{snippet}` 按 Typst 源码写入。可视化投影允许插件编辑 runs，此时提交新的 `{runs}`。读到 `sourceOnly: true` 的译文时，使用其 `snippet` 获取完整源码。
 
 单项修改的 input 包含 `projectId`、实体目标和可选 `label`／`expectedStateId`，内部同样提交事务。`images.create` 与 `markers.create` 可以省略 ID，并返回 `{id,result}`；批事务先用 `document.createId()` 分配 ID，后续操作即可引用同一事务刚创建的实体。
 

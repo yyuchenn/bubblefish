@@ -17,6 +17,7 @@ bubblefish-core = { path = "../crates/core" }
 bubblefish-formats = { path = "../crates/formats" }
 bubblefish-wasm = { path = "../crates/wasm" }
 bubblefish-plugin-protocol = { path = "../crates/plugin-protocol" }
+bubblefish-typst-renderer = { path = "../crates/typst-renderer" }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = ["protocol-asset"] }

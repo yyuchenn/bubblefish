@@ -36,6 +36,8 @@ export type {
   PluginStagedImage,
   PluginDocument,
   PluginRichText,
+  PluginTypstSource,
+  PluginRubyReading,
   PluginTranslation,
   PluginMutationOrigin,
   PluginHistoryEntry,

@@ -23,6 +23,17 @@ const assist = (markerId: string, value = markerId): PluginOperation => ({
 });
 
 describe('document operation batching', () => {
+  it('distinguishes literal plugin text from an explicitly supplied Typst snippet', () => {
+    const snippet = '#ruby([漢字], [かな])';
+    const operation = { type: 'translation.set' as const, imageId: 'image', markerId: 'a' };
+    expect(operationsToCommands([{ ...operation, value: snippet }], resolve)).toEqual([
+      { type: 'updateMarker', imageId: 'image', markerId: 'a', translation: text(snippet) },
+    ]);
+    expect(operationsToCommands([{ ...operation, value: { snippet } }], resolve)).toEqual([
+      { type: 'updateMarker', imageId: 'image', markerId: 'a', translation: { runs: [], snippet } },
+    ]);
+  });
+
   it('exposes batch translations to hooks as ordinary marker updates', () => {
     const command: Command = {
       type: 'updateTranslations',

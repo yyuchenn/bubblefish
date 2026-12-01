@@ -3,6 +3,8 @@
   import type { Geometry, ImageDocument, Marker } from '../generated/core';
   import type { AssetStore } from '../runtime/assets';
   import { usePopups } from '../runtime/popups';
+  import { defaultTypstPreferences, type TypstPreferences } from '../runtime/typst-preferences';
+  import { translationSnippet } from '../runtime/translation';
   import MarkerTooltip from './MarkerTooltip.svelte';
   export type ZoomMode = 'fit' | 'width' | 'height' | 'free';
   let {
@@ -11,6 +13,9 @@
     selectedId,
     pendingGeometries = {},
     hoverPreview = true,
+    typstPreferences = defaultTypstPreferences,
+    language = 'simplifiedChinese',
+    foreground = '#172b43',
     hoveredId,
     onhover,
     onselect,
@@ -25,6 +30,9 @@
     selectedId: string | null;
     pendingGeometries?: Record<string, Geometry>;
     hoverPreview?: boolean;
+    typstPreferences?: TypstPreferences;
+    language?: string;
+    foreground?: string;
     hoveredId: string | null;
     onhover: (id: string | null) => void;
     onselect: (id: string) => void;
@@ -79,7 +87,7 @@
       ? image.markers.find(
           (marker) =>
             marker.id === directHoveredId &&
-            marker.translation.runs.some((run) => run.text.trim().length > 0),
+            translationSnippet(marker.translation).trim().length > 0,
         )
       : undefined,
   );
@@ -494,6 +502,9 @@
     <MarkerTooltip
       translation={tooltipMarker.translation}
       horizontal={tooltipMarker.style.horizontal}
+      preferences={typstPreferences}
+      {language}
+      {foreground}
       anchor={tooltipAnchor}
       viewportWidth={width}
       viewportHeight={height}

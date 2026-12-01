@@ -195,6 +195,8 @@
       );
       if (project?.id !== projectId) return;
       feedback = `已替换 ${result.matchCount} 处`;
+      if (result.skippedSourceMatches)
+        feedback += `，跳过 ${result.skippedSourceMatches} 处 Typst 源码`;
       if (target && JSON.stringify(options) === JSON.stringify(captured)) {
         const edit = result.changes.find(
           (item) =>
@@ -316,16 +318,15 @@
         <h3 title={group.filename}>{group.page}. {group.filename}</h3>
         {#each group.matches as match (match.key)}
           {@const context = snippet(match)}
+          {@const fieldLabel = match.sourceOnly ? 'Typst 源码' : labels[match.field]}
           <button
             class="search-result"
             class:chosen={current?.key === match.key}
-            aria-label={`第 ${match.page} 页 标记 ${match.markerNumber} ${labels[match.field]} 匹配 ${match.index + 1}`}
+            aria-label={`第 ${match.page} 页 标记 ${match.markerNumber} ${fieldLabel} 匹配 ${match.index + 1}`}
             aria-pressed={current?.key === match.key}
             onclick={() => void choose(match)}
           >
-            <span class="search-result-meta"
-              >#{match.markerNumber}<span>{labels[match.field]}</span></span
-            >
+            <span class="search-result-meta">#{match.markerNumber}<span>{fieldLabel}</span></span>
             <span class="search-snippet"
               >{context.before}<mark class:zero-width={match.from === match.to}
                 >{context.hit || '│'}</mark

@@ -91,7 +91,11 @@ Windows 桌面使用 32px 标题栏和 46px 宽的窗口控件；macOS 使用 28
 
 桌面保存回原路径；另存为会选择新路径。网页保存通过浏览器下载。导出 LabelPlus 不代表 BF 已保存；矩形会降级为上边中点。
 
-自动快照保存完整的内部标注文档，恢复为新项目后需要重新关联原图。即使某些文字无法由旧 BF 格式表达，快照仍可恢复；这种快照会禁用 BF 下载并显示原因。快照使用当前应用/站点的 IndexedDB，总容量默认 50 MiB，不包含图片。
+译文编辑器可在可视排版和 Typst 源码间切换。选中单行正文后可添加、修改或移除 Ruby 注音。需要自定义宏或手动縦中横时，在源码模式编辑即可。悬浮标记显示 Typst 排版生成的 SVG，横排或纵排由标记样式决定。
+
+「设置 → Typst 渲染器」可验证并应用本地宏包、前置代码、字体及资源。排版包使用 `typst.toml` 声明入口，替换内置包时入口导出 `layout(body, vertical:, width:, height:)`、`ruby`、`emphasis-dot`、`tcy`、`vert` 和 `turn`。其他已导入的包可用 `@local/包名:版本` 引用，资源使用 `/assets/文件名`，选用字体可写 `#set text(font: "字体家族")`。内置漫画包的手动縦中横示例见 [漫画排版包](typst-packages/bubblefish-manga/README.md)。
+
+自动快照保存完整的内部标注文档，恢复为新项目后需要重新关联原图。BF 导出失败时快照会保留恢复入口并显示原因。快照使用当前应用/站点的 IndexedDB，总容量默认 50 MiB，不包含图片。
 
 ## 插件、OCR 与机器翻译
 
@@ -133,7 +137,7 @@ Rust SDK 的 echo 示例已在当前开发主机完成原生 stdio 和真实 WAS
 
 ## 文件兼容与扩展
 
-BF 保持 1.0 的 gzip/tar + JSON 协议，保留项目名称、语言、页面和标记顺序、几何、样式及旧富文本语法。LabelPlus 接受 UTF-8 BOM 和常见换行，导出 UTF-8、CRLF 和连续编号。无法无损表达的文本会指出具体标记，不静默丢失格式。未知扩展导入会报告并要求另存。
+BF 保持 1.0 的 gzip/tar + JSON 协议。标记的 `text` 字段原样保存 Typst snippet，所有 BF 文件中的译文统一按 Typst 解释。LabelPlus 接受 UTF-8 BOM 和常见换行，导出 UTF-8、CRLF 和连续编号。导出 LabelPlus 时，Ruby 注音会以全角括号附在对应正文后，例如 `漫画（まんが）`。复杂 Typst 源码等无法转换的内容会报告具体标记。未知扩展导入会报告并要求另存。
 
 插件通过文档投影、公开命令和宿主能力扩展应用，沿用同一历史和校验机制；词库和 PWA 暂未实现。结构与不变量见 [ARCHITECTURE.md](ARCHITECTURE.md)，完整手动检查见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 

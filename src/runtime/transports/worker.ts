@@ -28,6 +28,9 @@ self.onmessage = ({ data }: MessageEvent<{ id: number; method: string; args: unk
         case 'probeImage':
           result = core.probeImage(a as Uint8Array);
           break;
+        case 'inspectTranslation':
+          result = core.inspectTranslation(a as string);
+          break;
         case 'history':
           result = core.history(a as string, b);
           break;

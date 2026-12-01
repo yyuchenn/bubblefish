@@ -21,11 +21,15 @@ export type PluginGeometry = { "type": "point", x: number, y: number, } | { "typ
 
 export type PluginTextMark = "bold" | "italic" | "strike" | "emphasis";
 
-export type PluginTextRun = { text: string, marks: Array<PluginTextMark>, };
+export type PluginRubyReading = { group: number, text: string, };
 
-export type PluginRichText = { runs: Array<PluginTextRun>, raw?: string, };
+export type PluginTextRun = { text: string, marks: Array<PluginTextMark>, ruby?: PluginRubyReading, };
 
-export type PluginTranslation = string | PluginRichText;
+export type PluginRichText = { runs: Array<PluginTextRun>, raw?: string, snippet?: string, sourceOnly?: boolean, };
+
+export type PluginTypstSource = { snippet: string, };
+
+export type PluginTranslation = string | PluginTypstSource | PluginRichText;
 
 export type PluginMarkerStyle = { overlayText: boolean, horizontal: boolean, };
 

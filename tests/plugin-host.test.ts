@@ -121,7 +121,10 @@ describe('typed plugin host document operations', () => {
       expect(
         (await s.call('document.translations.get', { projectId: 'p', imageId: 'i', markerId: 'm' }))
           .result,
-      ).toEqual(s.project.images[0].markers[0].translation);
+      ).toEqual({
+        ...s.project.images[0].markers[0].translation,
+        snippet: '#strong[Hello]',
+      });
       expect(
         (await s.call('document.assistance.get', { projectId: 'p', imageId: 'i', markerId: 'm' }))
           .result,

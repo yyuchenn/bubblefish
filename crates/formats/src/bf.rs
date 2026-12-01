@@ -1,12 +1,14 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Write};
 
-use bubblefish_core::{CoreError, Geometry, ImageDocument, Marker, MarkerStyle, ProjectDocument};
+use bubblefish_core::{
+    CoreError, Geometry, ImageDocument, Marker, MarkerStyle, ProjectDocument, RichText,
+};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::{invalid, marker_id, page_id, richtext, ImportResult, MAX_IMPORT_BYTES};
+use crate::{invalid, marker_id, page_id, ImportResult, MAX_IMPORT_BYTES};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -238,14 +240,10 @@ pub(crate) fn import(bytes: &[u8], project_id: String) -> Result<ImportResult, C
                 &format!("markers.json[{page}][{index}]"),
                 &mut warnings,
             );
-            let translation = richtext::parse_legacy_text(&text);
-            if translation.raw.is_some() {
-                warnings.push(format!("Page {}, marker {} contains ambiguous rich text; original text is preserved until edited.", page + 1, index + 1));
-            }
             result.markers.push(Marker {
                 id: marker_id(&project_id, page, index),
                 geometry,
-                translation,
+                translation: RichText::from_snippet(text),
                 style: style_map.get(&style).cloned().ok_or_else(|| {
                     invalid(format!("Undefined style ID {style}"))
                         .at(format!("markers.json[{page}][{index}]"))
@@ -343,9 +341,7 @@ pub(crate) fn export(document: &ProjectDocument) -> Result<Vec<u8>, CoreError> {
                 styles.push(json!({ "id": id, "overlayText": key.0, "horizontal": key.1 }));
                 id
             });
-            let text = richtext::export_legacy_text(&marker.translation).map_err(|error| {
-                error.at(format!("images[{page}].markers[{index}].translation"))
-            })?;
+            let text = marker.translation.to_snippet();
             let wire = match marker.geometry {
                 Geometry::Point { x, y } => {
                     json!({ "type": "point", "position": [x * 100.0, y * 100.0], "style": id, "text": text })

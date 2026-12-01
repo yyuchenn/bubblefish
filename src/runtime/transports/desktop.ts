@@ -27,6 +27,7 @@ export function createTransport(): CoreTransport {
     exportProject: async (projectId, format) =>
       new Uint8Array(await run<ArrayBuffer>('core_export', { projectId, format })),
     probeImage: (bytes) => run('core_probe_image', bytes),
+    inspectTranslation: (snippet) => run('core_inspect_translation', { snippet }),
     history: (projectId, query = {}) => run('core_history', { projectId, ...query }),
     preview: (projectId, commands, expectedStateId) =>
       run('core_preview', { projectId, commands, expectedStateId }),

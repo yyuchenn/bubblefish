@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/formats", "crates/wasm", "crates/plugin-protocol", "crates/plugin-sdk", "src-tauri", "tools/typegen", "plugins/kha-white-ocr/rust"]
+members = ["crates/core", "crates/formats", "crates/wasm", "crates/plugin-protocol", "crates/plugin-sdk", "crates/typst-renderer", "src-tauri", "tools/typegen", "plugins/kha-white-ocr/rust"]
 default-members = ["crates/core", "crates/formats", "crates/plugin-protocol", "crates/plugin-sdk"]
 exclude = ["legacy"]
 resolver = "2"

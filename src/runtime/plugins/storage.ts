@@ -1,15 +1,11 @@
+import { openDatabase } from '../indexed-db';
 import { defaultConfig, resourcePath } from './package';
 import type { InstalledPlugin, PluginFiles, PluginStorage, JsonValue } from './types';
 
 function db(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('bubblefish-plugins', 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('plugins', { keyPath: 'manifest.id' });
-      request.result.createObjectStore('files');
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+  return openDatabase('bubblefish-plugins', '插件存储', {
+    plugins: { keyPath: 'manifest.id' },
+    files: undefined,
   });
 }
 function result<T>(request: IDBRequest<T>): Promise<T> {

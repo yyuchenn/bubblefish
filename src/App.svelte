@@ -48,6 +48,14 @@
   import SoftwareUpdateSection from './components/SoftwareUpdateSection.svelte';
   import Canvas, { type ZoomMode } from './components/Canvas.svelte';
   import TranslationPanel from './components/TranslationPanel.svelte';
+  import TypstSettings from './components/TypstSettings.svelte';
+  import {
+    defaultTypstPreferences,
+    readTypstPreferences,
+    saveTypstPreferences,
+    typesettingForeground,
+    type TypstPreferences,
+  } from './runtime/typst-preferences';
   import ImageSidebar from './components/ImageSidebar.svelte';
   import SearchSidebar from './components/SearchSidebar.svelte';
   import type { SearchMatch } from './runtime/search';
@@ -156,6 +164,13 @@
     writePreference('theme', value);
   }
   let editorPreferences = $state(readEditorPreferences());
+  let typstPreferences = $state.raw(defaultTypstPreferences);
+  let typstPreferencesReady = $state(false);
+  let previewForeground = $state('#172b43');
+  async function applyTypstPreferences(preferences: TypstPreferences) {
+    await saveTypstPreferences(preferences);
+    typstPreferences = preferences;
+  }
   let leftWidth = $state(layout.leftWidth),
     rightWidth = $state(layout.rightWidth),
     editorHeight = $state(layout.editorHeight);
@@ -544,9 +559,7 @@
     openImportSession = workbench.beginImportSession();
     openDraft = {
       document: { ...JSON.parse(JSON.stringify(item.document)), id: id() },
-      warnings: item.exportError
-        ? [`此快照保留了不能用旧 BF 格式表达的内容：${item.exportError}`]
-        : [],
+      warnings: item.exportError ? [`此快照保留了原始项目，BF 导出失败：${item.exportError}`] : [],
       forceSaveAs: true,
       format: 'bf',
       restored: true,
@@ -760,6 +773,9 @@
   }
   $effect(() => {
     document.documentElement.dataset.theme = theme;
+    previewForeground = typesettingForeground(
+      getComputedStyle(document.documentElement).getPropertyValue('--strong'),
+    );
   });
   $effect(() => {
     writePreference('editor', JSON.stringify(editorPreferences));
@@ -864,6 +880,16 @@
     void plugins.initialize().catch((error) => workbench.notice(message(error)));
     void updater.initialize();
     let disposed = false;
+    void readTypstPreferences()
+      .then((preferences) => {
+        if (!disposed) typstPreferences = preferences;
+      })
+      .catch((error) => {
+        if (!disposed) workbench.notice(message(error));
+      })
+      .finally(() => {
+        if (!disposed) typstPreferencesReady = true;
+      });
     const cleanups: (() => void)[] = [popups.mount()];
     if (systemColorScheme) {
       const updateSystemColorScheme = () => {
@@ -1101,6 +1127,9 @@
             assets={workbench.assets}
             selectedId={$workbench.markerId}
             hoverPreview={editorPreferences.hoverPreview && !modal}
+            {typstPreferences}
+            language={project?.targetLanguage}
+            foreground={previewForeground}
             hoveredId={hovered}
             onhover={(value) => (hovered = value)}
             onselect={(markerId) =>
@@ -1169,6 +1198,7 @@
       <TranslationPanel
         bind:this={translationPanel}
         {workbench}
+        inspectTranslation={(snippet) => workbench.inspectTranslation(snippet)}
         {searchHighlight}
         intercepting={$plugins.plugins.some(
           (plugin) => plugin.enabled && plugin.hooksState === 'ready',
@@ -1557,10 +1587,11 @@
         </dl>
       {:else if modal === 'export'}
         <p class="modal-description">
-          LabelPlus 仅支持点标记。矩形将按上边中点导出，文字和样式继续使用兼容语法。
+          矩形将按上边中点导出。Ruby
+          注音会以全角括号附在对应正文后，成为普通文本，例如「漫画（まんが）」。
         </p>
         <p class="muted text-sm">
-          导出不会改变项目的保存状态。若内容无法由旧格式无损表达，会提示对应页面与标记。
+          导出不会改变项目的保存状态。遇到复杂 Typst 源码等无法转换的内容时，会提示对应页面与标记。
         </p>
         <div class="modal-footer">
           <button class="secondary-button" onclick={() => (modal = null)}>取消</button><button
@@ -1608,6 +1639,13 @@
             >
           </label>
         </fieldset>
+        {#if typstPreferencesReady}
+          <TypstSettings
+            preferences={typstPreferences}
+            language={project?.targetLanguage}
+            onapply={applyTypstPreferences}
+          />
+        {/if}
         <SoftwareUpdateSection
           {updater}
           oninstall={() => run(() => exit.request('install-restart'))}

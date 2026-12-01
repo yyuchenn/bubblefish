@@ -14,6 +14,10 @@ export function projectStatistics(project: ProjectDocument): ProjectStatistics {
   for (const image of project.images) {
     totalMarkers += image.markers.length;
     for (const marker of image.markers) {
+      if (marker.translation.sourceOnly) {
+        if (marker.translation.snippet?.trim()) nonEmptyMarkers++;
+        continue;
+      }
       const text = marker.translation.runs.map((run) => run.text).join('');
       let characters = 0;
       for (const character of text) {

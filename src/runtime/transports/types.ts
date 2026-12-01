@@ -5,6 +5,7 @@ import type {
   Command,
   HistoryPage,
   HistoryQuery,
+  RichText,
 } from '../../generated/core';
 
 export type ProjectFormat = 'bf' | 'labelplus';
@@ -26,6 +27,7 @@ export interface CoreTransport {
   importProject(bytes: Uint8Array, format: ProjectFormat, projectId: string): Promise<ImportResult>;
   exportProject(projectId: string, format: ProjectFormat): Promise<Uint8Array>;
   probeImage(bytes: Uint8Array): Promise<ImageProbe>;
+  inspectTranslation?(snippet: string): Promise<RichText>;
   history?(projectId: string, query?: HistoryQuery): Promise<HistoryPage>;
   preview?(
     projectId: string,

@@ -62,6 +62,10 @@ export function createTransport(): CoreTransport {
       await ready;
       return call('probeImage', [bytes]);
     },
+    inspectTranslation: async (snippet) => {
+      await ready;
+      return call('inspectTranslation', [snippet]);
+    },
     history: async (projectId, query = {}) => {
       await ready;
       return call('history', [projectId, query]);

@@ -4,9 +4,10 @@
   import Icon from './Icon.svelte';
   import TranslationEditor from './TranslationEditor.svelte';
   import { Workbench, message } from '../runtime/workbench';
-  import type { Marker } from '../generated/core';
+  import type { Marker, RichText } from '../generated/core';
   import { usePopups } from '../runtime/popups';
   import type { SearchHighlight } from '../runtime/search-highlight';
+  import { translationText } from '../runtime/translation';
   let {
     workbench,
     intercepting = false,
@@ -18,6 +19,7 @@
     onmarkeraction,
     onaction,
     onresize,
+    inspectTranslation,
     searchHighlight = null,
   }: {
     workbench: Workbench;
@@ -30,6 +32,7 @@
     onmarkeraction: (id: string, action: 'delete' | 'convert') => Promise<unknown>;
     onaction: (name: string) => Promise<unknown>;
     onresize: (event: PointerEvent) => void;
+    inspectTranslation: (snippet: string) => Promise<RichText>;
     searchHighlight?: SearchHighlight | null;
   } = $props();
   let editor = $state<TranslationEditor>(),
@@ -96,7 +99,7 @@
   });
   const markerNumber = (id: string) =>
     (image?.markers.findIndex((item) => item.id === id) ?? -1) + 1;
-  const text = (item: Marker) => item.translation.runs.map((r) => r.text).join('');
+  const text = (item: Marker) => translationText(item.translation);
   const run = (operation: () => Promise<unknown>) => {
     void operation().catch((error) => workbench.notice(message(error)));
   };
@@ -413,6 +416,7 @@
           bind:this={editor}
           {marker}
           {intercepting}
+          {inspectTranslation}
           searchHighlight={activeSearchHighlight}
           imageId={image.id}
           restore={$workbench.editorRestore}
@@ -477,7 +481,7 @@
                 ? (draft.marker.bunnyCache.originalText ?? '')
                 : '',
             )
-          : draft.marker.translation.runs.map((r) => r.text).join('')}
+          : text(draft.marker)}
         rows="2"></textarea>
       <div>
         <button onclick={() => run(() => workbench.restoreDraft(draft.id))}
