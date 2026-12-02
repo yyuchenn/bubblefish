@@ -5,19 +5,28 @@
   }
   function modalFocus(node: HTMLDivElement) {
     const previous = document.activeElement as HTMLElement | null;
+    const settings = node.classList.contains('settings-modal');
     queueMicrotask(() => {
+      if (node.contains(document.activeElement)) return;
       (
+        node.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
         node.querySelector<HTMLElement>('input:not([type=file])') ??
-        node.querySelector<HTMLElement>('button')
-      )?.focus();
+        node.querySelector<HTMLElement>('button:not(:disabled)') ??
+        node
+      ).focus();
     });
     const handler = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
       const all = [
         ...node.querySelectorAll<HTMLElement>(
-          'button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]',
+          'button,input,select,textarea,a[href],summary,[tabindex]',
         ),
-      ].filter((element) => element.offsetParent !== null);
+      ].filter(
+        (element) =>
+          element.tabIndex >= 0 &&
+          !element.matches(':disabled') &&
+          element.getClientRects().length > 0,
+      );
       const first = all[0],
         last = all.at(-1);
       if (event.shiftKey && document.activeElement === first) {
@@ -33,7 +42,15 @@
       destroy() {
         node.removeEventListener('keydown', handler);
         queueMicrotask(() => {
-          if (previous?.isConnected) previous.focus();
+          if (
+            previous?.isConnected &&
+            previous !== document.body &&
+            previous.getClientRects().length &&
+            !previous.closest('[inert]')
+          )
+            previous.focus({ preventScroll: true });
+          else if (settings)
+            document.querySelector<HTMLElement>('[data-settings-trigger]')?.focus();
         });
       },
     };
@@ -42,10 +59,11 @@
 
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { APP_NAME, APP_VERSION } from './runtime/app-identity';
+  import { APP_NAME } from './runtime/app-identity';
   import { SoftwareUpdater } from './runtime/updater';
   import { AppExitCoordinator } from './runtime/app-exit';
   import SoftwareUpdateSection from './components/SoftwareUpdateSection.svelte';
+  import SettingsTabs, { type SettingsTab } from './components/SettingsTabs.svelte';
   import Canvas, { type ZoomMode } from './components/Canvas.svelte';
   import TranslationPanel from './components/TranslationPanel.svelte';
   import TypstSettings from './components/TypstSettings.svelte';
@@ -124,9 +142,16 @@
       ? bootstrapChrome.platform === 'macos'
       : /Mac|iPhone|iPad/.test(navigator.platform),
     mod = mac ? '⌘' : 'Ctrl+';
-  let modal = $state<
-    'new' | 'open' | 'snapshots' | 'settings' | 'export' | 'plugins' | 'statistics' | null
-  >(null);
+  const modalTitles = {
+    new: '新建项目',
+    open: '匹配项目图片',
+    snapshots: '项目快照',
+    settings: '设置',
+    export: '导出 LabelPlus',
+    statistics: '项目统计',
+  };
+  let modal = $state<keyof typeof modalTitles | null>(null);
+  let settingsTab = $state<SettingsTab>('appearance');
   const statusBusy = $derived(!$workbench.ready || $workbench.pending > 0);
   let statusVisible = $state(false);
   let commandFocus = $state<string | undefined>();
@@ -527,19 +552,13 @@
         bottomOpen = !bottomOpen;
         break;
       case 'app.settings':
-        await workbench.barrier();
-        modal = 'settings';
+        await openSettings();
         break;
       case 'app.statistics':
         if (project) {
           await workbench.barrier();
           if (project && !modal && !$plugins.activePanel) modal = 'statistics';
         }
-        break;
-      case 'app.plugins':
-        await workbench.barrier();
-        commandFocus = undefined;
-        modal = 'plugins';
         break;
       case 'app.snapshots':
         await workbench.barrier();
@@ -569,13 +588,22 @@
     modal = 'open';
     if (!openDraft.document.images.length) await completeOpen();
   }
-  async function openUpdates(check = false) {
-    if (!platform.desktop || exitPreparing) return;
+  function selectSettingsTab(tab: SettingsTab) {
+    settingsTab = tab;
+    if (tab !== 'plugins') commandFocus = undefined;
+  }
+  async function openSettings(tab: SettingsTab = 'appearance', pluginId?: string) {
+    if (modal || $plugins.activePanel || exitPreparing) return false;
     await workbench.barrier();
+    if (modal || $plugins.activePanel || exitPreparing) return false;
+    selectSettingsTab(tab);
+    commandFocus = pluginId;
     modal = 'settings';
-    await tick();
-    document.getElementById('software-update')?.scrollIntoView({ block: 'nearest' });
-    if (check) void updater.check();
+    return true;
+  }
+  async function openUpdates(check = false) {
+    if (!platform.desktop) return;
+    if ((await openSettings('updates')) && check) void updater.check();
   }
   async function closeWindow() {
     if (!platform.desktop) return;
@@ -1070,12 +1098,11 @@
         ><Icon name="history" size={21} /></button
       >
       <button
-        title="插件管理"
-        aria-label="插件管理"
-        onclick={() => run(() => action('app.plugins'))}><Icon name="plugins" size={22} /></button
-      >
-      <button title="设置" aria-label="设置" onclick={() => (modal = 'settings')}
-        ><Icon name="sun" size={21} /></button
+        title="设置"
+        aria-label="设置"
+        aria-haspopup="dialog"
+        data-settings-trigger
+        onclick={() => run(() => action('app.settings'))}><Icon name="sun" size={21} /></button
       >
     </aside>
     <SearchSidebar
@@ -1327,9 +1354,7 @@
       const pluginId = commandNoticeRun?.pluginId;
       if (!pluginId) return;
       run(async () => {
-        await action('app.plugins');
-        commandFocus = pluginId;
-        plugins.dismissCommandNotice();
+        if (await openSettings('plugins', pluginId)) plugins.dismissCommandNotice();
       });
     }}
     ondismiss={() => plugins.dismissCommandNotice()}
@@ -1369,6 +1394,7 @@
 {#if modal}
   <div
     class="modal-backdrop"
+    class:settings-backdrop={modal === 'settings'}
     inert={!!$plugins.activePanel || exitPreparing}
     role="presentation"
     onclick={(event) => {
@@ -1377,43 +1403,18 @@
   >
     <div
       class="modal"
-      class:wide={modal === 'new' || modal === 'open' || modal === 'plugins'}
+      class:wide={modal === 'new' || modal === 'open'}
+      class:settings-modal={modal === 'settings'}
       role="dialog"
       aria-modal="true"
-      aria-label={modal === 'new'
-        ? '新建项目'
-        : modal === 'open'
-          ? '匹配项目图片'
-          : modal === 'snapshots'
-            ? '项目快照'
-            : modal === 'plugins'
-              ? '插件管理'
-              : modal === 'statistics'
-                ? '项目统计'
-                : modal === 'export'
-                  ? '导出 LabelPlus'
-                  : '设置与外观'}
+      aria-label={modalTitles[modal]}
       tabindex="-1"
       use:modalFocus
     >
       <div class="modal-heading">
         <div>
-          <span class="eyebrow">BUBBLEFISH</span>
-          <h2>
-            {modal === 'new'
-              ? '新建项目'
-              : modal === 'open'
-                ? '匹配项目图片'
-                : modal === 'snapshots'
-                  ? '项目快照'
-                  : modal === 'plugins'
-                    ? '插件管理'
-                    : modal === 'statistics'
-                      ? '项目统计'
-                      : modal === 'export'
-                        ? '导出 LabelPlus'
-                        : '设置与外观'}
-          </h2>
+          {#if modal !== 'settings'}<span class="eyebrow">BUBBLEFISH</span>{/if}
+          <h2>{modalTitles[modal]}</h2>
         </div>
         <button
           class="icon-button"
@@ -1603,54 +1604,74 @@
               })}>导出 .txt</button
           >
         </div>
-      {:else if modal === 'plugins'}
-        <PluginCenter {plugins} focusPluginId={commandFocus} onpanel={() => (modal = null)} />
       {:else if modal === 'settings'}
-        <p class="modal-description">工作台外观</p>
-        <div class="theme-options">
-          {#each themeOptions as [value, label, description]}<button
-              class:chosen={theme === value}
-              class={`theme-card ${value}`}
-              onclick={() => chooseTheme(value)}
-              ><span class="theme-preview"><i></i><i></i><i></i></span><strong>{label}</strong
-              ><small>{description}</small></button
-            >{/each}
-        </div>
-        <fieldset class="editor-preferences">
-          <legend>编辑器体验</legend>
-          <label>
-            <input
-              type="checkbox"
-              aria-label="悬浮气泡预览"
-              bind:checked={editorPreferences.hoverPreview}
+        <SettingsTabs selected={settingsTab} onselect={selectSettingsTab}>
+          {#snippet appearance()}
+            <h3 class="settings-section-title">工作台外观</h3>
+            <div class="theme-options">
+              {#each themeOptions as [value, label, description]}
+                <button
+                  class={`theme-card ${value}`}
+                  aria-pressed={theme === value}
+                  onclick={() => chooseTheme(value)}
+                >
+                  <span class="theme-preview" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <strong>{label}</strong>
+                  <small>{description}</small>
+                </button>
+              {/each}
+            </div>
+          {/snippet}
+          {#snippet editor()}
+            <fieldset class="editor-preferences">
+              <legend>编辑器体验</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="悬浮气泡预览"
+                  bind:checked={editorPreferences.hoverPreview}
+                />
+                <span
+                  >悬浮气泡预览<small>鼠标悬浮图片标记时预览译文，方向跟随“横排”设置。</small></span
+                >
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="切换标记时自动定位到标记"
+                  bind:checked={editorPreferences.autoLocateMarker}
+                />
+                <span
+                  >切换标记时自动定位到标记<small
+                    >使用 Tab 或翻译列表切换时居中定位；图片点选保持当前视图。</small
+                  ></span
+                >
+              </label>
+            </fieldset>
+            {#if typstPreferencesReady}
+              <TypstSettings
+                preferences={typstPreferences}
+                language={project?.targetLanguage}
+                onapply={applyTypstPreferences}
+              />
+            {/if}
+          {/snippet}
+          {#snippet pluginManagement()}
+            <PluginCenter
+              {plugins}
+              focusPluginId={commandFocus}
+              onpanel={() => {
+                if (modal === 'settings') modal = null;
+              }}
             />
-            <span>悬浮气泡预览<small>鼠标悬浮图片标记时预览译文，方向跟随“横排”设置。</small></span>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              aria-label="切换标记时自动定位到标记"
-              bind:checked={editorPreferences.autoLocateMarker}
+          {/snippet}
+          {#snippet updates()}
+            <SoftwareUpdateSection
+              {updater}
+              oninstall={() => run(() => exit.request('install-restart'))}
             />
-            <span
-              >切换标记时自动定位到标记<small
-                >使用 Tab 或翻译列表切换时居中定位；图片点选保持当前视图。</small
-              ></span
-            >
-          </label>
-        </fieldset>
-        {#if typstPreferencesReady}
-          <TypstSettings
-            preferences={typstPreferences}
-            language={project?.targetLanguage}
-            onapply={applyTypstPreferences}
-          />
-        {/if}
-        <SoftwareUpdateSection
-          {updater}
-          oninstall={() => run(() => exit.request('install-restart'))}
-        />
-        <p class="settings-note">{APP_NAME} {APP_VERSION}</p>
+          {/snippet}
+        </SettingsTabs>
       {/if}
     </div>
   </div>

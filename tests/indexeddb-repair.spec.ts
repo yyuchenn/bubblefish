@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import type { ProjectDocument } from '../src/generated/core';
 import type { InstalledPlugin } from '../src/runtime/plugins/types';
+import { openSettings } from './settings-actions';
 
 const imageUrl = '/tests/fixtures/images/page-1.png';
 const imagePath = resolve(`.${imageUrl}`);
@@ -124,10 +125,10 @@ async function matchImage(page: Page) {
 }
 
 async function settings(page: Page) {
-  await page.locator('.activity-bar').getByRole('button', { name: '设置', exact: true }).click();
-  return page
-    .getByRole('dialog', { name: '设置与外观', exact: true })
-    .getByRole('group', { name: 'Typst 渲染器', exact: true });
+  return (await openSettings(page, '编辑')).getByRole('group', {
+    name: 'Typst 渲染器',
+    exact: true,
+  });
 }
 
 async function snapshots(page: Page) {
@@ -258,8 +259,8 @@ test('repairs incomplete plugin and local-resource schemas while preserving exis
   );
   await page.goto('/');
   await ready(page);
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  await expect(page.getByRole('article', { name: installed.manifest.name })).toBeVisible();
+  const plugins = (await openSettings(page, '插件')).getByRole('tabpanel', { name: '插件' });
+  await expect(plugins.getByRole('article', { name: installed.manifest.name })).toBeVisible();
 
   const preserved = await page.evaluate(async (serialized) => {
     const installed = JSON.parse(serialized) as InstalledPlugin;

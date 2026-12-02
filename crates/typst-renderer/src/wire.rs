@@ -1,6 +1,17 @@
 use crate::MAX_REQUEST_BYTES;
 use serde::Deserialize;
 
+pub enum Request {
+    Render(RenderRequest),
+    FontPreview,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "operation", rename_all = "camelCase", deny_unknown_fields)]
+enum Operation {
+    FontPreview,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderRequest {
@@ -39,7 +50,7 @@ pub enum ResourceKind {
     Asset,
 }
 
-pub fn decode(bytes: &[u8]) -> Result<(RenderRequest, &[u8]), String> {
+pub fn decode(bytes: &[u8]) -> Result<(Request, &[u8]), String> {
     if bytes.len() > MAX_REQUEST_BYTES {
         return Err("Typst request exceeds 96 MiB".into());
     }
@@ -50,10 +61,17 @@ pub fn decode(bytes: &[u8]) -> Result<(RenderRequest, &[u8]), String> {
     let (header, attachments) = remainder
         .split_at_checked(length)
         .ok_or("Incomplete Typst request header")?;
-    let request: RenderRequest =
-        serde_json::from_slice(header).map_err(|error| error.to_string())?;
-    if !request.width.is_finite() || !request.height.is_finite() {
-        return Err("Invalid Typst viewport".into());
-    }
+    let request = match serde_json::from_slice::<RenderRequest>(header) {
+        Ok(request) => {
+            if !request.width.is_finite() || !request.height.is_finite() {
+                return Err("Invalid Typst viewport".into());
+            }
+            Request::Render(request)
+        }
+        Err(error) => match serde_json::from_slice(header) {
+            Ok(Operation::FontPreview) => Request::FontPreview,
+            Err(_) => return Err(error.to_string()),
+        },
+    };
     Ok((request, attachments))
 }

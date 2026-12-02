@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { canvasSheetBounds } from './canvas-actions';
 import { historyFromMenu } from './history-actions';
+import { openSettings } from './settings-actions';
 import { resolve } from 'node:path';
 
 const images = [1, 2].map((n) => resolve(`tests/fixtures/images/page-${n}.png`));
@@ -49,11 +50,8 @@ async function addRectangle(page: Page) {
   await expect(marker(page, count + 1)).toHaveClass(/rectangle/);
   await expect(page.locator('.editor-heading strong')).toHaveText(`#${count + 1}`);
 }
-async function openSettings(page: Page) {
-  await page.locator('.activity-bar').getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '设置与外观', exact: true });
-  await expect(dialog).toBeVisible();
-  return dialog;
+async function editorSettings(page: Page) {
+  return (await openSettings(page, '编辑')).getByRole('tabpanel', { name: '编辑' });
 }
 async function closeSettings(page: Page) {
   await page.keyboard.press('Escape');
@@ -166,7 +164,7 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   page,
 }) => {
   await ready(page);
-  let settings = await openSettings(page);
+  let settings = await editorSettings(page);
   await expect(settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true })).toBeChecked();
   await expect(
     settings.getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true }),
@@ -176,7 +174,7 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   await closeSettings(page);
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true');
-  settings = await openSettings(page);
+  settings = await editorSettings(page);
   await expect(
     settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }),
   ).not.toBeChecked();
@@ -189,14 +187,14 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   await editor(page).fill('开关预览');
   await marker(page, 1).hover();
   await expect(tooltip(page)).toHaveCount(0);
-  settings = await openSettings(page);
+  settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }).check();
   await closeSettings(page);
   await marker(page, 1).hover();
   await expect(tooltip(page).locator('img')).toHaveAttribute('alt', '开关预览', {
     timeout: 25_000,
   });
-  settings = await openSettings(page);
+  settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }).uncheck();
   await closeSettings(page);
   await marker(page, 1).hover();
@@ -229,7 +227,7 @@ test('automatic locate applies to list and both Tab paths across images while ex
   await expect(editor(page)).toHaveText('第一页第二项');
   await expect.poll(() => sheetPosition(page)).toEqual(explicitlyLocated);
 
-  const settings = await openSettings(page);
+  const settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true }).check();
   await closeSettings(page);
   const width = (await sheetPosition(page)).width;
@@ -254,7 +252,7 @@ test('automatic locate applies to list and both Tab paths across images while ex
   await expectCentered(page, 1);
 
   await (
-    await openSettings(page)
+    await editorSettings(page)
   )
     .getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true })
     .uncheck();

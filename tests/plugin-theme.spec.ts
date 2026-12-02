@@ -1,4 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -74,11 +75,6 @@ async function ready(page: Page, theme = 'fruit', system: 'light' | 'dark' = 'da
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
-
 async function installAndOpen(
   page: Page,
   path: string,
@@ -86,7 +82,7 @@ async function installAndOpen(
   title: string,
   location: 'modal' | 'bottom' = 'modal',
 ) {
-  const manager = await center(page);
+  const manager = await openSettings(page, '插件');
   await manager.getByLabel('安装插件包', { exact: true }).setInputFiles(path);
   const card = manager.getByRole('article', { name, exact: true });
   await card.getByRole('button', { name: '启用', exact: true }).click();
@@ -383,7 +379,7 @@ test('live theme changes preserve a legacy form, focus, scroll and background op
   await frame.getByRole('button', { name: '保存旧面板配置', exact: true }).click();
   await expect(frame.getByRole('status')).toHaveText('旧 API 已保存');
   await page.getByRole('button', { name: '关闭插件面板', exact: true }).click();
-  const manager = await center(page);
+  const manager = await openSettings(page, '插件');
   const card = manager.getByRole('article', { name: '旧面板主题测试', exact: true });
   await expect(card.getByLabel('旧面板主题测试 保留文本', { exact: true })).toHaveValue(
     '尚未保存的输入与选择范围',

@@ -23,7 +23,7 @@ npm run plugin:kha-white:models
 npm run plugin:kha-white:models -- --model-dir /path/to/verified/onnx_model
 ```
 
-1. 在 Bubblefish 的“插件管理”中安装 `.bfplugin` 并启用。
+1. 在 Bubblefish 的“设置 → 插件”中安装 `.bfplugin` 并启用。
 2. 打开“Kha White OCR 模型管理”，选择 `.bfmodel` 并点击“导入模型”。导入使用 4 MiB 分块、增量 SHA-256 和原子提交；可以取消，失败不会替换原有有效模型。
 3. 点击“运行内置样例自检”，正确文字应为 **今日はいい天気ですね。**。
 4. 打开图片项目，框选文字区域，在“OCR 插件”中选择“Kha White OCR（日文）”，点击“识别原文”。结果进入标记的原文辅助字段，可撤销、重做和保存。

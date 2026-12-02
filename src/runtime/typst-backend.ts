@@ -36,6 +36,13 @@ export interface TypstRenderResult {
   diagnostics: TypstDiagnostic[];
 }
 
+export interface TypstFontFamilyPreview {
+  family: string;
+  svg?: string;
+  width?: number;
+  height?: number;
+}
+
 export class TypstRenderError extends Error {
   constructor(
     message: string,
@@ -46,13 +53,15 @@ export class TypstRenderError extends Error {
   }
 }
 
-type RenderReply =
+type RendererReply =
   | ({ status: 'rendered' } & TypstRenderResult)
+  | { status: 'fontPreview'; families: TypstFontFamilyPreview[] }
   | { status: 'error'; message: string; diagnostics: TypstDiagnostic[] }
   | { status: 'missingResources' };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const fontPreviewHeader = encoder.encode(JSON.stringify({ operation: 'fontPreview' }));
 const noResources: readonly TypstResource[] = [];
 const resourcePrefix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const maxRequestSize = 96 * 1024 * 1024;
@@ -61,6 +70,15 @@ let revision = 0;
 let implicitResources: readonly TypstResource[] | undefined;
 let latest = 0;
 let tail = Promise.resolve();
+
+function encodeFrame(header: Uint8Array, payloadLength: number) {
+  const bufferLength = 4 + header.length + payloadLength;
+  if (bufferLength > maxRequestSize) throw new Error('Typst 资源合计超过 96 MiB');
+  const bytes = new Uint8Array(bufferLength);
+  new DataView(bytes.buffer).setUint32(0, header.length, true);
+  bytes.set(header, 4);
+  return bytes;
+}
 
 function encode(request: TypstRenderRequest, resourceKey: string, includeResources: boolean) {
   const { resources = noResources, resourceRevision: _, ...fields } = request;
@@ -73,11 +91,7 @@ function encode(request: TypstRenderRequest, resourceKey: string, includeResourc
       })
     : undefined;
   const header = encoder.encode(JSON.stringify({ ...fields, resourceKey, resources: attachments }));
-  const bufferLength = 4 + header.length + bytesLength;
-  if (bufferLength > maxRequestSize) throw new Error('Typst 资源合计超过 96 MiB');
-  const bytes = new Uint8Array(bufferLength);
-  new DataView(bytes.buffer).setUint32(0, header.length, true);
-  bytes.set(header, 4);
+  const bytes = encodeFrame(header, bytesLength);
   if (attachments) {
     for (let index = 0; index < resources.length; index++) {
       bytes.set(resources[index].bytes, 4 + header.length + attachments[index].offset);
@@ -90,7 +104,7 @@ async function transmit(bytes: Uint8Array<ArrayBuffer>) {
   const response = __DESKTOP__
     ? await (await import('@tauri-apps/api/core')).invoke<ArrayBuffer>('typst_render', bytes)
     : await (await import('./typst-web')).renderInWorker(bytes);
-  return JSON.parse(decoder.decode(response)) as RenderReply;
+  return JSON.parse(decoder.decode(response)) as RendererReply;
 }
 
 async function render(request: TypstRenderRequest) {
@@ -107,18 +121,39 @@ async function render(request: TypstRenderRequest) {
   if (reply.status === 'missingResources') throw new Error('Typst 渲染器无法载入资源');
   loadedKey = resourceKey;
   if (reply.status === 'error') throw new TypstRenderError(reply.message, reply.diagnostics);
+  if (reply.status !== 'rendered') throw new Error('无法读取 Typst 渲染结果');
   return reply;
 }
 
-export function renderTypst(request: TypstRenderRequest): Promise<TypstRenderResult> {
-  const sequence = ++latest;
-  const result = tail.then(() => {
-    if (sequence !== latest) throw new DOMException('预览请求已更新', 'AbortError');
-    return render(request);
-  });
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = tail.then(operation);
   tail = result.then(
     () => undefined,
     () => undefined,
   );
   return result;
+}
+
+export function renderTypst(request: TypstRenderRequest): Promise<TypstRenderResult> {
+  const sequence = ++latest;
+  return enqueue(() => {
+    if (sequence !== latest) throw new DOMException('预览请求已更新', 'AbortError');
+    return render(request);
+  });
+}
+
+export function previewTypstFont(
+  resource: TypstResource,
+  signal?: AbortSignal,
+): Promise<TypstFontFamilyPreview[]> {
+  return enqueue(async () => {
+    signal?.throwIfAborted();
+    const request = encodeFrame(fontPreviewHeader, resource.bytes.byteLength);
+    request.set(resource.bytes, 4 + fontPreviewHeader.byteLength);
+    const reply = await transmit(request);
+    signal?.throwIfAborted();
+    if (reply.status === 'error') throw new TypstRenderError(reply.message, reply.diagnostics);
+    if (reply.status !== 'fontPreview') throw new Error('无法读取 Typst 字体预览');
+    return reply.families;
+  });
 }

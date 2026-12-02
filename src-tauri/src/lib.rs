@@ -768,7 +768,7 @@ fn setup_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
         .build()?;
     let more = SubmenuBuilder::new(app, "更多")
         .text("app.snapshots", "快照")
-        .text("app.settings", "设置与外观")
+        .text("app.settings", "设置")
         .build()?;
     app.set_menu(
         MenuBuilder::new(app)

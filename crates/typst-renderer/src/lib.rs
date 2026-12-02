@@ -1,5 +1,6 @@
 //! Compile a translation in an isolated, in-memory Typst world.
 
+mod font_preview;
 mod wire;
 mod world;
 
@@ -10,7 +11,7 @@ use typst::{
     syntax::package::PackageSpec,
 };
 use typst_layout::PagedDocument;
-use wire::RenderRequest;
+use wire::{RenderRequest, Request};
 use world::{Resources, SnippetWorld, DEFAULT_PACKAGE};
 
 pub const MAX_REQUEST_BYTES: usize = 96 * 1024 * 1024;
@@ -43,6 +44,9 @@ enum Reply {
         truncated: bool,
         diagnostics: Vec<Diagnostic>,
     },
+    FontPreview {
+        families: Vec<font_preview::FamilyPreview>,
+    },
     Error {
         message: String,
         diagnostics: Vec<Diagnostic>,
@@ -74,6 +78,12 @@ impl Renderer {
         let (request, bytes) = match wire::decode(input) {
             Ok(decoded) => decoded,
             Err(message) => return Reply::error(message),
+        };
+        let Request::Render(request) = request else {
+            return match font_preview::inspect(bytes) {
+                Ok(families) => Reply::FontPreview { families },
+                Err(message) => Reply::error(message),
+            };
         };
         if request.resource_key.len() > 128 {
             return Reply::error("Invalid Typst resource revision");
@@ -258,6 +268,92 @@ mod tests {
 
     fn render(renderer: &mut Renderer, fields: Value, bytes: &[u8]) -> Value {
         serde_json::from_slice(&renderer.render(&request(fields, bytes))).unwrap()
+    }
+
+    const FONT_JP: &[u8] = include_bytes!("../../../public/typst-fonts/NotoSansJP-VF.ttf");
+    const FONT_TC: &[u8] = include_bytes!("../../../public/typst-fonts/NotoSansTC-VF.ttf");
+
+    #[test]
+    fn previews_the_imported_font_without_replacing_render_resources() {
+        let mut renderer = Renderer::default();
+        let snippet = "#read(\"letters.txt\")";
+        let ready = render(
+            &mut renderer,
+            sample(
+                snippet,
+                false,
+                json!([{ "path": "letters.txt", "offset": 0, "length": 3, "kind": "asset" }]),
+            ),
+            b"abc",
+        );
+        assert_eq!(ready["status"], "rendered", "{ready}");
+
+        let preview = render(
+            &mut renderer,
+            json!({ "operation": "fontPreview" }),
+            FONT_JP,
+        );
+        assert_eq!(preview["status"], "fontPreview", "{preview}");
+        let families = preview["families"].as_array().unwrap();
+        assert_eq!(families.len(), 1);
+        assert_eq!(families[0]["family"], "Noto Sans JP");
+        assert!(families[0]["svg"].as_str().unwrap().contains("<path"));
+        assert!(families[0]["width"].as_f64().unwrap() > 0.0);
+        assert!(families[0]["height"].as_f64().unwrap() > 16.0);
+        let cached = render(&mut renderer, sample(snippet, false, Value::Null), &[]);
+        assert_eq!(cached, ready);
+    }
+
+    #[test]
+    fn font_preview_reports_invalid_files_and_bounded_collection_headers() {
+        let mut renderer = Renderer::default();
+        let header = json!({ "operation": "fontPreview" });
+        let invalid = render(&mut renderer, header.clone(), b"not a font");
+        assert_eq!(invalid["status"], "error");
+        assert_eq!(invalid["message"], "Invalid Typst font");
+
+        let oversized = render(&mut renderer, header, b"ttcf\0\x01\0\0\xff\xff\xff\xff");
+        assert_eq!(oversized["status"], "error");
+        assert_eq!(
+            oversized["message"],
+            "Typst font collection has too many faces"
+        );
+    }
+
+    #[test]
+    fn finds_each_family_in_one_font_collection() {
+        let mut collection = b"ttcf\0\x01\0\0\0\0\0\x03\0\0\0\0\0\0\0\0\0\0\0\0".to_vec();
+        for (index, font) in [FONT_JP, FONT_TC, FONT_JP].into_iter().enumerate() {
+            let face_offset = collection.len().next_multiple_of(4);
+            collection.resize(face_offset, 0);
+            let entry = 12 + index * 4;
+            collection[entry..entry + 4].copy_from_slice(&(face_offset as u32).to_be_bytes());
+            collection.extend_from_slice(font);
+            // Table offsets in a collection are relative to the file start, not the face.
+            let table_count = u16::from_be_bytes(font[4..6].try_into().unwrap()) as usize;
+            for table in 0..table_count {
+                let entry = 12 + table * 16 + 8;
+                let offset = u32::from_be_bytes(font[entry..entry + 4].try_into().unwrap());
+                let offset = offset + face_offset as u32;
+                collection[face_offset + entry..face_offset + entry + 4]
+                    .copy_from_slice(&offset.to_be_bytes());
+            }
+        }
+        let preview = render(
+            &mut Renderer::default(),
+            json!({ "operation": "fontPreview" }),
+            &collection,
+        );
+        assert_eq!(preview["status"], "fontPreview", "{preview}");
+        let families = preview["families"].as_array().unwrap();
+        assert_eq!(families.len(), 2);
+        assert_eq!(families[0]["family"], "Noto Sans JP");
+        assert_eq!(families[1]["family"], "Noto Sans TC");
+        for family in families {
+            assert!(family["svg"].as_str().unwrap().contains("<path"));
+            assert!(family["height"].as_f64().unwrap() > 16.0);
+        }
+        assert_ne!(families[0]["svg"], families[1]["svg"]);
     }
 
     #[test]

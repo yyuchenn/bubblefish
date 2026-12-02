@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { addFirstCanvasPoint } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -40,13 +41,8 @@ async function ready(page: Page) {
   });
 }
 
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
-
 async function install(page: Page) {
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   await dialog.getByLabel('安装插件包', { exact: true }).setInputFiles(plugin);
   const card = dialog.getByRole('article', { name: 'DeepSeek 翻译', exact: true });
   await expect(card).toBeVisible();
@@ -61,7 +57,7 @@ async function install(page: Page) {
 }
 
 async function settings(page: Page) {
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   const panelButton = dialog.getByRole('button', { name: panelTitle, exact: true });
   await expect(panelButton).toHaveCount(1);
   await panelButton.click();

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { addFirstCanvasPoint, canvasSheetBounds } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -41,11 +42,6 @@ async function ready(page: Page) {
   });
 }
 
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
-
 async function install(dialog: Locator, file = fixture, name = pluginName) {
   await dialog.getByLabel('安装插件包', { exact: true }).setInputFiles(file);
   const card = dialog.getByRole('article', { name, exact: true });
@@ -55,7 +51,7 @@ async function install(dialog: Locator, file = fixture, name = pluginName) {
 
 async function setup(page: Page) {
   await ready(page);
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   const card = await install(dialog);
   return { dialog, card };
 }
@@ -131,7 +127,7 @@ test('disabled providers stay remembered while unavailable and restore when enab
   const translate = page.getByRole('button', { name: '机器翻译', exact: true });
   await expect(recognize).toBeEnabled();
   await expect(translate).toBeEnabled();
-  await center(page);
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '停用', exact: true }).click();
   await closeCenter(dialog);
   await expectProviders(page, '', '');
@@ -152,7 +148,7 @@ test('disabled providers stay remembered while unavailable and restore when enab
   await page.getByRole('textbox', { name: 'OCR 原文', exact: true }).fill('再次打开后的原文');
   await expect(recognize).toBeDisabled();
   await expect(translate).toBeDisabled();
-  await center(page);
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '启用', exact: true }).click();
   await closeCenter(dialog);
   await expectProviders(page, 'test.bottom-panels/ocr', 'test.bottom-panels/translator');
@@ -168,14 +164,14 @@ test('replacing unavailable providers keeps the new choices after the old plugin
   await closeCenter(dialog);
   await page.getByLabel('OCR 插件', { exact: true }).selectOption('test.bottom-panels/ocr');
   await page.getByLabel('翻译插件', { exact: true }).selectOption('test.bottom-panels/translator');
-  await center(page);
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '停用', exact: true }).click();
   await closeCenter(dialog);
   await page.getByLabel('OCR 插件', { exact: true }).selectOption('test.bottom-panels-other/ocr');
   await page
     .getByLabel('翻译插件', { exact: true })
     .selectOption('test.bottom-panels-other/translator');
-  await center(page);
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '启用', exact: true }).click();
   await closeCenter(dialog);
   await expectProviders(
@@ -198,7 +194,7 @@ test('uninstalling and reinstalling the same plugin restores its remembered prov
   await closeCenter(dialog);
   await page.getByLabel('OCR 插件', { exact: true }).selectOption('test.bottom-panels/ocr');
   await page.getByLabel('翻译插件', { exact: true }).selectOption('test.bottom-panels/translator');
-  await center(page);
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '卸载', exact: true }).click();
   await expect(card).toHaveCount(0);
   await closeCenter(dialog);
@@ -206,7 +202,7 @@ test('uninstalling and reinstalling the same plugin restores its remembered prov
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true');
   await expectProviders(page, '', '');
-  await install(await center(page));
+  await install(await openSettings(page, '插件'));
   await closeCenter(dialog);
   await expectProviders(page, 'test.bottom-panels/ocr', 'test.bottom-panels/translator');
 });
@@ -302,7 +298,7 @@ test('saved plugin selection restores after startup and repeated SDK opens expan
   const instance = await frame(page).getByLabel('页面实例', { exact: true }).textContent();
   for (let round = 0; round < 2; round++) {
     await header(page).getByRole('button', { name: '隐藏底部面板', exact: true }).click();
-    const manager = await center(page);
+    const manager = await openSettings(page, '插件');
     await manager
       .getByRole('article', { name: pluginName, exact: true })
       .getByRole('button', { name: settingsTitle, exact: true })
@@ -337,7 +333,7 @@ test('same-title tabs belong to separate plugins and disabling the selected owne
   );
   await notes.nth(0).click();
   await expect(page.locator(`iframe[title="${notesTitle}"]`)).toHaveCount(2);
-  const manager = await center(page);
+  const manager = await openSettings(page, '插件');
   await manager
     .getByRole('article', { name: pluginName, exact: true })
     .getByRole('button', { name: '停用', exact: true })
@@ -364,7 +360,7 @@ test('a failed plugin keeps its tab and retries only after an explicit request',
   await expect(bottom(page).getByRole('alert')).toContainText('底部测试激活失败');
   await expect(tabs(page).getByRole('tab', { name: notesTitle, exact: true })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
-  const manager = await center(page);
+  const manager = await openSettings(page, '插件');
   await manager
     .getByRole('article', { name: pluginName, exact: true })
     .getByLabel(`${pluginName} 模拟激活失败`, { exact: true })
@@ -470,7 +466,7 @@ test('hidden translation tasks remain cancellable and can finish while the botto
   await expect(page.getByLabel('推理阶段', { exact: true })).toHaveText('等待释放译文');
   await tabs(page).getByRole('tab', { name: notesTitle, exact: true }).click();
   await header(page).getByRole('button', { name: '隐藏底部面板', exact: true }).click();
-  const manager = await center(page);
+  const manager = await openSettings(page, '插件');
   await manager
     .getByRole('article', { name: pluginName, exact: true })
     .getByLabel(`${pluginName} 等待释放译文`, { exact: true })
