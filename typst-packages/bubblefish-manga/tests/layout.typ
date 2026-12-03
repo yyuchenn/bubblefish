@@ -1,4 +1,5 @@
-#import "../lib.typ": layout, ruby, emphasis-dot
+#import "../lib.typ": default-opts, layout, ruby, emphasis-dot
+#import "../src/renderer/renderer.typ": emphasis-mark
 
 #set page(width: auto, height: auto, margin: 0pt)
 #set text(font: "Noto Sans JP", size: 10.5pt)
@@ -40,4 +41,51 @@
       measure(layout(emph(long), width: 60pt, height: 90pt, vertical: vertical)),
     )
   }
+}
+
+#let emphasis-sample = (
+  [#emphasis-dot[甲]#ruby([乙#emphasis-dot[丙]], [あ])#linebreak()]
+  + [#emphasis-dot[#ruby([丁戊], [い])]]
+)
+#let probe(kind, body) = [#metadata(kind) <emphasis-position>#body]
+
+#{
+  show circle: it => probe("dot", it)
+  show "甲": it => probe("plain-base", it)
+  show "丙": it => probe("marked-base", it)
+  show "丁": it => probe("outer-first", it)
+  show "戊": it => probe("outer-second", it)
+  show "あ": it => probe("inner-reading", it)
+  show "い": it => probe("outer-reading", it)
+  layout(emphasis-sample, width: 60pt, height: 60pt)
+}
+
+#context {
+  let probes = query(<emphasis-position>)
+  let position(kind) = probes.find(it => it.value == kind).location().position()
+  let dots = probes.filter(it => it.value == "dot")
+    .map(it => it.location().position())
+    .sorted(key: it => it.x)
+  assert.eq(dots.len(), 4)
+
+  let base = position("plain-base")
+  let marked = position("marked-base")
+  let right-dots = dots.slice(2).sorted(key: it => it.y)
+  let sizing = default-opts.sizing
+  let base-width = measure(box(width: sizing.char-box)).width
+  let reading-width = measure(text(size: sizing.ruby-size, box(width: sizing.char-box))).width
+  let dot-width = measure(emphasis-mark).width
+  let preview-width = measure(layout(emphasis-sample, width: 60pt, height: 60pt)).width
+  let in-cell(dot, base) = base.y <= dot.y and dot.y < base.y + base-width
+
+  assert(right-dots.first().x > base.x + base-width)
+  assert(right-dots.last().x > position("inner-reading").x + reading-width)
+  assert(in-cell(right-dots.last(), marked))
+  let left-dots = dots.slice(0, 2).sorted(key: it => it.y)
+  for (dot, kind) in left-dots.zip(("outer-first", "outer-second")) {
+    assert(dot.x > position("outer-reading").x + reading-width)
+    assert(in-cell(dot, position(kind)))
+    assert(dot.x + dot-width < base.x)
+  }
+  assert(dots.last().x + dot-width <= preview-width)
 }

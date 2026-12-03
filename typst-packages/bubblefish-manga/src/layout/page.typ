@@ -13,7 +13,7 @@
     return box(width: config.sizing.char-box, height: config.sizing.char-box)
   }
 
-  let rendered = tokens.map(token => render-char-token(token, config))
+  let rendered = tokens.map(token => align(left, render-char-token(token, config)))
 
   stack(
     dir: ttb,

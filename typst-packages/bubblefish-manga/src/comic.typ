@@ -90,13 +90,7 @@
     // Keep the first partially visible column so the resulting frame signals
     // overflow without constructing every column in a long translation.
     if rendered.len() > 0 and used-width > width { break }
-    let has-ruby = column.any(t => t.type == "ruby")
-    let has-dot = column.any(t => t.at("emphasis-dot", default: false) or t.type == "ruby")
-    let framed = pad(
-      left: if has-dot { 0.25em } else { 0pt },
-      right: if has-ruby { 0.6em } else { 0pt },
-      render-column(column, cfg),
-    )
+    let framed = render-column(column, cfg)
     if rendered.len() > 0 { used-width += gap }
     used-width += measure(framed).width
     rendered.push(framed)

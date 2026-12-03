@@ -36,18 +36,22 @@
   )
 }
 
-#let decorate-vertical(rendered, token) = context {
+#let decorate-vertical(rendered, token, emphasis-edge) = context {
   let size = measure(rendered)
-  box(width: size.width, height: size.height, {
+  let dot-x = if token.at("emphasis-dot", default: false) {
+    calc.max(size.width, emphasis-edge) + 0.07em
+  }
+  let width = if dot-x == none { size.width } else { dot-x + measure(emphasis-mark).width }
+  box(width: width, height: size.height, {
     place(left + top, rendered)
     if token.at("strike", default: false) {
-      place(center + top, line(
+      place(left + top, dx: size.width / 2, line(
         start: (0pt, 0pt), end: (0pt, size.height),
         stroke: (paint: text.fill, thickness: 0.055em),
       ))
     }
-    if token.at("emphasis-dot", default: false) {
-      place(left + horizon, dx: -0.18em, emphasis-mark)
+    if dot-x != none {
+      place(left + horizon, dx: dot-x, emphasis-mark)
     }
   })
 }
@@ -76,7 +80,7 @@
 /// - token (dictionary): A token dictionary with at least a `type` and `text` field.
 /// - config (dictionary): The layout configuration.
 /// -> content: Rendered content for the token.
-#let render-char-token(token, config) = {
+#let render-char-token(token, config, emphasis-edge: 0pt) = {
   let f-opt = if config.font != none { (font: config.font) } else { (:) }
 
   let rendered = none
@@ -132,7 +136,7 @@
     } else if token.type == "hanging" {
       render-hanging(token, config)
     } else if token.type == "ruby" {
-      render-ruby(token, config, render-char-token)
+      render-ruby(token, config, render-char-token, emphasis-edge)
     } else if token.type == "wave" {
       render-wave(token, config)
     } else if token.type == "heading-anchor" {
@@ -165,7 +169,7 @@
     if token.type not in ("ruby", "spacing", "heading-anchor") and token.at("text", default: "") != " " and (
       token.at("strike", default: false) or token.at("emphasis-dot", default: false)
     ) {
-      rendered = decorate-vertical(rendered, token)
+      rendered = decorate-vertical(rendered, token, emphasis-edge)
     }
     if "dest" in token { rendered = link(token.dest, rendered) }
     for style in token.at("styles", default: ()).rev() {
