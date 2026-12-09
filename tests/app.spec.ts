@@ -636,12 +636,68 @@ test('legacy MD5-prefixed checksums match renamed images and reject same-name ch
   ).toHaveAttribute('alt', 'original.png');
 });
 
-test('an unrepresentable formatted bracket reports its location but remains recoverable in a local snapshot', async ({
+test('LabelPlus export writes Ruby readings as parenthetical text and BF retains the annotation', async ({
+  page,
+}) => {
+  await ready(page);
+  await createProject(page, '注音导出', imagePaths.slice(0, 1));
+  const editor = page.getByRole('textbox', { name: '翻译内容', exact: true });
+  await point(page);
+  await editor.fill('第一条');
+  await point(page, 0.65, 0.55);
+  await editor.fill('漢字');
+  await editor.press(`${mod}+a`);
+  await page.getByRole('button', { name: '加粗', exact: true }).click();
+  await editor.press(`${mod}+a`);
+  await page.getByRole('button', { name: 'Ruby 注音', exact: true }).click();
+  await page.getByRole('textbox', { name: '注音', exact: true }).fill('かんじ');
+  await page.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(editor.locator('ruby strong')).toHaveText('漢字');
+  await expect(editor.locator('ruby rt')).toHaveText('かんじ');
+
+  const header = page.locator('header.titlebar');
+  await header
+    .locator('.menu-bar summary')
+    .filter({ hasText: /^文件$/ })
+    .click();
+  await header.getByRole('button', { name: '导出 LabelPlus…', exact: true }).click();
+  const exportDialog = page.getByRole('dialog', { name: '导出 LabelPlus', exact: true });
+  await expect(exportDialog).toContainText('漫画（まんが）');
+  const labelplusDownload = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: '导出 .txt', exact: true }).click();
+  const labelplus = await labelplusDownload;
+  expect(labelplus.suggestedFilename()).toBe('注音导出_labelplus.txt');
+  const text = await readFile((await labelplus.path())!, 'utf8');
+  expect(text).toContain('\r\n第一条\r\n');
+  expect(text).toContain('\r\n[漢字](\\加粗)（かんじ）\r\n');
+  expect(text).not.toContain('#ruby(');
+  await expect(editor.locator('ruby rt')).toHaveText('かんじ');
+  await expect(page).toHaveTitle(/● /);
+
+  const bfDownload = page.waitForEvent('download');
+  await saveFromMenu(page);
+  const bfPath = test.info().outputPath('ruby-roundtrip.bf');
+  await (await bfDownload).saveAs(bfPath);
+  await expect(page).not.toHaveTitle(/● /);
+  await ready(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press(`${mod}+o`);
+  await (await chooser).setFiles(bfPath);
+  const matching = page.getByRole('dialog', { name: '匹配项目图片', exact: true });
+  await matching.getByLabel('匹配图片', { exact: true }).setInputFiles(imagePaths.slice(0, 1));
+  await matching.getByRole('button', { name: '打开项目', exact: true }).click();
+  await expect(matching).not.toBeVisible();
+  await page.getByRole('button', { name: '翻译项 2', exact: true }).click();
+  await expect(editor.locator('ruby strong')).toHaveText('漢字');
+  await expect(editor.locator('ruby rt')).toHaveText('かんじ');
+});
+
+test('a formatted bracket survives BF snapshots and reports a located LabelPlus export error', async ({
   page,
 }) => {
   await page.clock.install({ time: new Date('2026-10-28T00:00:00Z') });
   await ready(page);
-  await createProject(page, '不能导出的恢复快照', imagePaths.slice(0, 1));
+  await createProject(page, 'Typst 译文快照', imagePaths.slice(0, 1));
   await point(page);
   const editor = page.getByRole('textbox', { name: '翻译内容' });
   await editor.fill(']');
@@ -652,7 +708,16 @@ test('an unrepresentable formatted bracket reports its location but remains reco
   page.on('download', () => {
     downloads++;
   });
-  await saveFromMenu(page);
+  const header = page.locator('header.titlebar');
+  await header
+    .locator('.menu-bar summary')
+    .filter({ hasText: /^文件$/ })
+    .click();
+  await header.getByRole('button', { name: '导出 LabelPlus…', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '导出 LabelPlus' })
+    .getByRole('button', { name: '导出 .txt' })
+    .click();
   await expect(page.getByRole('status')).toContainText("formatted ']' character");
   await expect(page.getByRole('status')).toContainText('images[0].markers[0].translation');
   expect(downloads).toBe(0);
@@ -660,13 +725,10 @@ test('an unrepresentable formatted bracket reports its location but remains reco
   await page.clock.resume();
   await page.getByRole('button', { name: '快照', exact: true }).click();
   const snapshots = page.getByRole('dialog', { name: '项目快照' });
-  await expect(snapshots).toContainText('不能导出的恢复快照');
-  await expect(
-    snapshots.getByRole('button', { name: /已保留本地恢复快照；无法下载 BF/ }),
-  ).toBeDisabled();
+  await expect(snapshots).toContainText('Typst 译文快照');
+  await expect(snapshots.getByRole('button', { name: '下载快照' })).toBeEnabled();
   await snapshots.getByRole('button', { name: '恢复', exact: true }).click();
   const matching = page.getByRole('dialog', { name: '匹配项目图片' });
-  await expect(matching).toContainText('不能用旧 BF 格式表达的内容');
   await matching.getByLabel('匹配图片', { exact: true }).setInputFiles(imagePaths.slice(0, 1));
   await matching.getByRole('button', { name: '打开项目', exact: true }).click();
   await expect(matching).not.toBeVisible();

@@ -1,4 +1,5 @@
 import type { ProjectDocument, RichText, TextMark, TextRun } from '../generated/core';
+import { translationFromRuns, translationText } from './translation';
 
 export type SearchFieldKind = 'translation' | 'originalText' | 'machineTranslation';
 
@@ -20,6 +21,7 @@ export interface SearchField {
   page: number;
   markerNumber: number;
   text: string;
+  sourceOnly?: boolean;
 }
 
 /** Text ranges use UTF-16 offsets, matching textarea and ProseMirror text offsets. */
@@ -51,6 +53,7 @@ export interface SearchFieldReplacement {
 export interface PreparedSearchReplacement {
   changes: SearchFieldReplacement[];
   matchCount: number;
+  skippedSourceMatches?: number;
 }
 
 export type SearchWorkerRequest =
@@ -84,7 +87,8 @@ export function collectSearchFields(project: ProjectDocument): SearchField[] {
         {
           ...context,
           field: 'translation',
-          text: marker.translation.runs.map((run) => run.text).join(''),
+          text: translationText(marker.translation),
+          ...(marker.translation.sourceOnly ? { sourceOnly: true } : {}),
         },
       ];
       const cache = marker.bunnyCache;
@@ -236,6 +240,7 @@ export function prepareSearchReplacement(
 ): PreparedSearchReplacement {
   const grouped = new Map<string, { field: SearchField; edits: SearchTextEdit[] }>();
   let foundCurrent = !current;
+  let skippedSourceMatches = 0;
   visitMatches(fields, options, (match, capture) => {
     if (current) {
       if (match.key !== current.key) return;
@@ -252,6 +257,10 @@ export function prepareSearchReplacement(
       ? expandReplacement(replacement, capture, match.text)
       : replacement;
     if (insert === match.matchedText) return;
+    if (match.sourceOnly) {
+      skippedSourceMatches++;
+      return;
+    }
     const key = JSON.stringify([match.projectId, match.imageId, match.markerId, match.field]);
     let entry = grouped.get(key);
     if (!entry) {
@@ -276,7 +285,11 @@ export function prepareSearchReplacement(
       matchCount: edits.length,
     });
   }
-  return { changes, matchCount: changes.reduce((count, change) => count + change.matchCount, 0) };
+  return {
+    changes,
+    matchCount: changes.reduce((count, change) => count + change.matchCount, 0),
+    ...(skippedSourceMatches ? { skippedSourceMatches } : {}),
+  };
 }
 
 /** Preserve untouched runs; inserted text inherits the first replaced character's formatting. */
@@ -290,13 +303,19 @@ export function replaceRichTextRanges(value: RichText, edits: SearchTextEdit[]):
     return run.text ? [{ ...run, from, to: position }] : [];
   });
   const runs: TextRun[] = [];
-  const append = (text: string, marks: TextMark[]) => {
+  const append = (text: string, marks: TextMark[], ruby?: TextRun['ruby']) => {
     if (!text) return;
     const previous = runs.at(-1);
-    if (previous && previous.marks.join() === marks.join()) previous.text += text;
-    else runs.push({ text, marks: [...marks] });
+    if (
+      previous &&
+      previous.marks.join() === marks.join() &&
+      previous.ruby?.group === ruby?.group &&
+      previous.ruby?.text === ruby?.text
+    )
+      previous.text += text;
+    else runs.push({ text, marks: [...marks], ...(ruby ? { ruby } : {}) });
   };
-  const marksAt = (offset: number): TextMark[] => {
+  const spanAt = (offset: number) => {
     let low = 0,
       high = spans.length;
     while (low < high) {
@@ -304,7 +323,7 @@ export function replaceRichTextRanges(value: RichText, edits: SearchTextEdit[]):
       if (spans[middle].to <= offset) low = middle + 1;
       else high = middle;
     }
-    return (spans[low] ?? spans.at(-1))?.marks ?? [];
+    return spans[low] ?? spans.at(-1);
   };
   let spanIndex = 0;
   const appendOriginal = (from: number, to: number) => {
@@ -314,6 +333,7 @@ export function replaceRichTextRanges(value: RichText, edits: SearchTextEdit[]):
       append(
         span.text.slice(Math.max(from, span.from) - span.from, Math.min(to, span.to) - span.from),
         span.marks,
+        span.ruby,
       );
       if (span.to > to) break;
       spanIndex++;
@@ -322,9 +342,17 @@ export function replaceRichTextRanges(value: RichText, edits: SearchTextEdit[]):
   let from = 0;
   for (const edit of edits) {
     appendOriginal(from, edit.from);
-    append(edit.insert, marksAt(edit.from));
+    const first = spanAt(edit.from);
+    const last = spanAt(Math.max(edit.from, edit.to - 1));
+    const ruby =
+      first?.ruby?.group === last?.ruby?.group && !edit.insert.includes('\n')
+        ? first?.ruby
+        : undefined;
+    append(edit.insert, first?.marks ?? [], ruby);
     from = edit.to;
   }
   appendOriginal(from, text.length);
-  return { runs };
+  return value.snippet === undefined && runs.every((run) => !run.ruby)
+    ? { runs }
+    : translationFromRuns(runs);
 }

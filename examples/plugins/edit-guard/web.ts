@@ -1,11 +1,12 @@
 import type { PluginContext, PluginOperation } from '../../../src/plugin-sdk';
-import type { PluginRichText } from '../../../src/generated/plugins';
+import type { PluginRichText, PluginTypstSource } from '../../../src/generated/plugins';
 
 const normalize = (value: string) =>
   value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0));
-function richText(value: PluginRichText): PluginRichText {
+function richText<T extends PluginRichText | PluginTypstSource>(value: T): T | PluginRichText {
+  if (!('runs' in value) || value.sourceOnly) return value;
   const runs = value.runs.map((run) => ({ ...run, text: normalize(run.text) }));
-  // A modified RichText must be encoded from its runs, not an old imported raw representation.
+  // Return only runs after altering them so the host can encode fresh Typst source.
   return runs.some((run, index) => run.text !== value.runs[index].text) ? { runs } : value;
 }
 function rewrite(operation: PluginOperation): PluginOperation {
@@ -38,7 +39,9 @@ function operationText(operation: PluginOperation): string[] {
     return [
       typeof operation.value === 'string'
         ? operation.value
-        : operation.value.runs.map((run) => run.text).join(''),
+        : 'runs' in operation.value
+          ? operation.value.runs.map((run) => run.text).join('')
+          : operation.value.snippet,
     ];
   if (operation.type === 'marker.create')
     return [operation.marker.translation.runs.map((run) => run.text).join('')];

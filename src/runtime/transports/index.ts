@@ -22,6 +22,7 @@ export function createTransport(): CoreTransport {
     importProject: async (bytes, format, id) => (await use()).importProject(bytes, format, id),
     exportProject: async (id, format) => (await use()).exportProject(id, format),
     probeImage: async (bytes) => (await use()).probeImage(bytes),
+    inspectTranslation: async (snippet) => (await use()).inspectTranslation!(snippet),
     history: async (projectId, query) => (await use()).history!(projectId, query),
     preview: async (projectId, commands, expectedStateId) =>
       (await use()).preview!(projectId, commands, expectedStateId),

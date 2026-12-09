@@ -250,7 +250,15 @@ export function operationsToCommands(
 }
 export function richText(value: unknown): RichText {
   if (typeof value === 'string') return { runs: value ? [{ text: value, marks: [] }] : [] };
+  if (
+    value &&
+    typeof value === 'object' &&
+    'snippet' in value &&
+    typeof value.snippet === 'string' &&
+    !('runs' in value)
+  )
+    return { snippet: value.snippet, runs: [] };
   if (!value || typeof value !== 'object' || !('runs' in value) || !Array.isArray(value.runs))
-    throw new Error('译文必须是字符串或 RichText');
+    throw new Error('译文必须是纯字符串、RichText 或包含 snippet 的对象');
   return structuredClone(value) as RichText;
 }

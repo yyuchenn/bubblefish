@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -25,11 +26,6 @@ test.beforeAll(async () => {
   await writeFile(otherFixture, zipSync(files));
 });
 
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
-
 async function install(dialog: Locator, file = fixture, title = name) {
   await dialog.getByLabel('安装插件包', { exact: true }).setInputFiles(file);
   const card = dialog.getByRole('article', { name: title, exact: true });
@@ -44,7 +40,7 @@ async function setup(page: Page) {
   await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true', {
     timeout: 30_000,
   });
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   return { dialog, card: await install(dialog) };
 }
 
@@ -105,7 +101,7 @@ test('progress and cancellation persist across manager closure, then allow a suc
   await expect(card.getByRole('button', { name: '停用', exact: true })).toBeEnabled();
   await dialog.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  const reopened = await center(page);
+  const reopened = await openSettings(page, '插件');
   const current = reopened.getByRole('article', { name, exact: true });
   result = feedback(current, '执行等待测试');
   await expect(result).toHaveAttribute('data-state', 'running');
@@ -166,7 +162,7 @@ test('command errors stay within their card and do not publish a premature succe
   await expect(result.getByRole('alert')).toHaveText('操作在完成前失败');
   await expect(result).not.toContainText('这条成功摘要不应显示');
   await dialog.getByRole('button', { name: '关闭弹窗', exact: true }).click();
-  const reopened = await center(page);
+  const reopened = await openSettings(page, '插件');
   await expect(
     feedback(reopened.getByRole('article', { name, exact: true }), '摘要后触发错误'),
   ).toHaveAttribute('data-state', 'failed');
@@ -183,8 +179,11 @@ test('menu command offers result navigation without opening a modal or stealing 
   await expect(notice).toContainText('查询完成：测试模型已就绪');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await notice.getByRole('button', { name: '查看结果', exact: true }).click();
-  const reopened = page.getByRole('dialog', { name: '插件管理', exact: true });
-  const card = reopened.getByRole('article', { name, exact: true });
+  const reopened = page.getByRole('dialog', { name: '设置', exact: true });
+  await expect(reopened.getByRole('tab', { name: '插件', selected: true })).toBeVisible();
+  const card = reopened
+    .getByRole('tabpanel', { name: '插件', exact: true })
+    .getByRole('article', { name, exact: true });
   await expect(card).toBeFocused();
   await expect(feedback(card, '查询测试状态')).toHaveAttribute('data-state', 'completed');
   await expect(notice).toHaveCount(0);
@@ -201,7 +200,7 @@ test('panel SDK calls keep raw results without creating host feedback or notific
   await expect(frame.getByRole('status')).toContainText('"ready":true');
   await page.getByRole('button', { name: '关闭插件面板', exact: true }).click();
   await expect(page.locator('.plugin-command-notice')).toHaveCount(0);
-  const reopened = await center(page);
+  const reopened = await openSettings(page, '插件');
   await expect(
     reopened.getByRole('article', { name, exact: true }).getByRole('region'),
   ).toHaveCount(0);

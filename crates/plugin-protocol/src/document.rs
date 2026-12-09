@@ -52,6 +52,16 @@ pub enum PluginTextMark {
 pub struct PluginTextRun {
     pub text: String,
     pub marks: Vec<PluginTextMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ruby: Option<PluginRubyReading>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRubyReading {
+    pub group: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -61,13 +71,26 @@ pub struct PluginRichText {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub raw: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub snippet: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source_only: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(untagged)]
 pub enum PluginTranslation {
     Text(String),
+    Typst(PluginTypstSource),
     RichText(PluginRichText),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct PluginTypstSource {
+    pub snippet: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]

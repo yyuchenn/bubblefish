@@ -162,6 +162,11 @@ mod wasm {
         pub fn probe_image(&self, bytes: &[u8]) -> Result<JsValue, JsValue> {
             value(&super::probe_image(bytes).map_err(core_error)?)
         }
+
+        #[wasm_bindgen(js_name = inspectTranslation)]
+        pub fn inspect_translation(&self, snippet: String) -> Result<JsValue, JsValue> {
+            value(&bubblefish_core::RichText::from_snippet(snippet))
+        }
     }
 }
 

@@ -58,8 +58,9 @@ test('disclosures are mutually exclusive, outside buttons still act, and modal/e
   await expect(menus(page)).toHaveCount(0);
 
   await page.locator('.menu-bar summary').filter({ hasText: '更多' }).click();
-  await page.getByRole('button', { name: '设置与外观', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: '插件管理', exact: true })).toHaveCount(0);
+  await page.locator('header.titlebar').getByRole('button', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '设置', exact: true })).toBeVisible();
   await expect(menus(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

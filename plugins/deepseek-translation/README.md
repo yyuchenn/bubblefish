@@ -13,7 +13,7 @@ npm run plugin:deepseek:build
 
 生成 `dist/plugins/deepseek-translation-plugin.bfplugin`。也可以执行 `npm run plugin:pack -- plugins/deepseek-translation`。构建使用项目已锁定的 Vite，不需要新增 npm 依赖或原生推理运行库。
 
-1. 在应用的“插件管理”安装这个包，点击“启用”。
+1. 在“设置 → 插件”中安装这个包，点击“启用”。
 2. 打开“DeepSeek 翻译设置”面板，填写 API Key，保存配置。
 3. 新建或打开项目，在项目配置中设定源语言和目标语言。
 4. 选中标记，填写或通过 OCR 得到“原文”，在“翻译插件”选择“DeepSeek 翻译”，点击“机器翻译”。

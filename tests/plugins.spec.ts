@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { addFirstCanvasPoint } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -17,12 +18,8 @@ async function ready(page: Page) {
     timeout: 30_000,
   });
 }
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
 async function install(page: Page, path: string, name: string) {
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   await dialog.getByLabel('安装插件包', { exact: true }).setInputFiles(path);
   const card = dialog.getByRole('article', { name, exact: true });
   await expect(card).toBeVisible();
@@ -145,7 +142,7 @@ test('real Rust WASM command cancels through its independent control handle and 
     resolve('.cache/plugin-sdk-example/example.echo.bfplugin'),
     'Rust SDK example',
   );
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   const card = dialog.getByRole('article', { name: 'Rust SDK example', exact: true });
   const title = 'Rust: task progress and cancellation';
   const command = card.getByRole('button', { name: title, exact: true });

@@ -1,4 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { addFirstCanvasPoint } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -93,11 +94,6 @@ async function project(page: Page) {
   await expect(page.getByRole('textbox', { name: '翻译内容', exact: true })).toBeVisible();
 }
 
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
-
 async function checkPanel(frame: FrameLocator, name: string) {
   if (name === '编辑检查插件') {
     await frame.locator('#probe').click();
@@ -115,7 +111,7 @@ for (const plugin of plugins) {
     page,
   }) => {
     await project(page);
-    let dialog = await center(page);
+    let dialog = await openSettings(page, '插件');
     await dialog
       .getByLabel('安装插件包', { exact: true })
       .setInputFiles(resolve('dist/plugins', plugin.package));
@@ -125,7 +121,7 @@ for (const plugin of plugins) {
 
     for (let round = 0; round < 2; round++) {
       if (round) {
-        dialog = await center(page);
+        dialog = await openSettings(page, '插件');
         card = dialog.getByRole('article', { name: plugin.name, exact: true });
         await expect(card.getByText('已激活', { exact: true })).toBeVisible();
       }

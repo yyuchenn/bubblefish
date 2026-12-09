@@ -8,6 +8,7 @@ const marker = (page: Page) => canvas(page).getByRole('button', { name: '标记 
 const item = (page: Page) => page.getByRole('button', { name: '翻译项 1', exact: true });
 const editor = (page: Page) => page.getByRole('textbox', { name: '翻译内容' });
 const tooltip = (page: Page) => page.getByRole('tooltip', { name: '译文预览' });
+const previewImage = (page: Page) => tooltip(page).getByRole('img');
 type Box = { x: number; y: number; width: number; height: number };
 type PinFrame = {
   boxes: Box[];
@@ -81,6 +82,71 @@ async function previewLayout(page: Page) {
   });
 }
 
+async function renderedSvg(page: Page) {
+  const image = previewImage(page);
+  await expect(image).toBeVisible({ timeout: 25_000 });
+  return image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const response = await fetch(element.currentSrc);
+    const source = await response.text();
+    const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+    const dimensions = svg.getAttribute('viewBox')?.split(/\s+/).map(Number) ?? [];
+    return {
+      type: response.headers.get('Content-Type'),
+      tag: svg.localName,
+      width: dimensions[2],
+      height: dimensions[3],
+      paths: svg.querySelectorAll('path').length,
+      glyphs: svg.querySelectorAll('use').length,
+      displayedWidth: element.getBoundingClientRect().width,
+      displayedHeight: element.getBoundingClientRect().height,
+    };
+  });
+}
+
+async function previewInk(page: Page) {
+  const image = previewImage(page);
+  await expect(image).toBeVisible({ timeout: 25_000 });
+  return image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const bitmap = document.createElement('canvas');
+    bitmap.width = element.naturalWidth * 4;
+    bitmap.height = element.naturalHeight * 4;
+    const context = bitmap.getContext('2d')!;
+    context.drawImage(element, 0, 0, bitmap.width, bitmap.height);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    const bands: {
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+      topCenter: number;
+      bottomCenter: number;
+    }[] = [];
+    for (let y = 0; y < bitmap.height; y++) {
+      let left = bitmap.width;
+      let right = -1;
+      for (let x = 0; x < bitmap.width; x++) {
+        if (data[(y * bitmap.width + x) * 4 + 3] <= 127) continue;
+        left = Math.min(left, x);
+        right = x;
+      }
+      if (right < 0) continue;
+      const center = (left + right + 1) / 2;
+      const previous = bands.at(-1);
+      if (previous && previous.bottom === y - 1) {
+        previous.left = Math.min(previous.left, left);
+        previous.right = Math.max(previous.right, right);
+        previous.bottom = y;
+        previous.bottomCenter = center;
+      } else {
+        bands.push({ left, right, top: y, bottom: y, topCenter: center, bottomCenter: center });
+      }
+    }
+    return { width: bitmap.width, bands };
+  });
+}
+
 async function pinFrames(page: Page, count = 10): Promise<PinFrame[]> {
   return marker(page).evaluate(async (element, count) => {
     const svg = element.querySelector<SVGSVGElement>('svg.point-pin')!;
@@ -148,7 +214,7 @@ async function pan(page: Page) {
   }
 }
 
-test('short vertical and horizontal rich-text previews contain their full content box', async ({
+test('short rich-text previews render decoded Typst SVG in both writing directions', async ({
   page,
 }) => {
   await project(page);
@@ -159,45 +225,83 @@ test('short vertical and horizontal rich-text previews contain their full conten
     await page.getByRole('checkbox', { name: '横排', exact: true }).setChecked(horizontal);
     await marker(page).hover();
     await expect(tooltip(page)).toBeVisible();
-    await expect(tooltip(page)).toHaveText('加粗的第一列\n第二列译文');
-    await expect(tooltip(page).locator('.marker-tooltip-content')).toHaveCSS(
-      'writing-mode',
-      horizontal ? 'horizontal-tb' : 'vertical-rl',
-    );
-    await expect(tooltip(page).locator('span.bold').first()).toHaveCSS('font-weight', '700');
-    if (!horizontal) {
-      const glyphs = await tooltip(page)
-        .locator('span.bold')
-        .first()
-        .evaluate((span) => {
-          const text = span.firstChild!;
-          const range = document.createRange();
-          const boxes = [0, 1].map((index) => {
-            range.setStart(text, index);
-            range.setEnd(text, index + 1);
-            return range.getBoundingClientRect();
-          });
-          return {
-            height: Math.min(...boxes.map((box) => box.height)),
-            advance: boxes[1].top - boxes[0].top,
-            fontSize: parseFloat(getComputedStyle(span).fontSize),
-          };
-        });
-      // Broken font metrics can stack Han glyphs without reporting any overflow.
-      expect(glyphs.height, 'Han glyphs have vertical height').toBeGreaterThanOrEqual(
-        glyphs.fontSize / 2,
-      );
-      expect(glyphs.advance, 'Han glyphs advance down the column').toBeGreaterThanOrEqual(
-        glyphs.fontSize / 2,
-      );
-    }
-    // Text presence alone passes even when WebKit collapses the outer box to its padding.
+    const svg = await renderedSvg(page);
+    await expect(previewImage(page)).toHaveAttribute('alt', '加粗的第一列\n第二列译文');
+    expect(svg.type).toBe('image/svg+xml');
+    expect(svg.tag).toBe('svg');
+    expect(svg.paths).toBeGreaterThan(1);
+    expect(svg.glyphs).toBeGreaterThanOrEqual(10);
+    expect(svg.displayedWidth).toBeCloseTo(svg.width * (4 / 3), 0);
+    expect(svg.displayedHeight).toBeCloseTo(svg.height * (4 / 3), 0);
+    expect(horizontal ? svg.width / svg.height : svg.height / svg.width).toBeGreaterThan(1.4);
     await expect.poll(async () => (await previewLayout(page)).clipped).toBeLessThanOrEqual(1);
     expect((await previewLayout(page)).overflow).toBeLessThanOrEqual(1);
     await expect(tooltip(page).locator('.marker-tooltip-ellipsis')).toHaveCount(0);
     await expect(tooltip(page)).toHaveCSS('pointer-events', 'none');
     await emptyHover(page);
     await expect(tooltip(page)).toHaveCount(0);
+  }
+});
+
+test('mixed literal wave marks join into a horizontal Typst curve', async ({ page }) => {
+  await project(page);
+  const text = '~～〜';
+  await editor(page).fill(text);
+  await page.getByRole('checkbox', { name: '横排', exact: true }).check();
+  await marker(page).hover();
+  const image = previewImage(page);
+  await expect(image).toHaveAttribute('alt', text, { timeout: 25_000 });
+  const curve = await image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const response = await fetch(element.currentSrc);
+    const parsed = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    const svg = document.importNode(parsed.documentElement, true);
+    svg.setAttribute('style', 'position: fixed; left: -10000px; top: 0');
+    document.body.append(svg);
+    try {
+      const paths = Array.from(svg.querySelectorAll<SVGPathElement>('path[stroke][fill="none"]'));
+      return {
+        type: response.headers.get('Content-Type'),
+        glyphs: svg.querySelectorAll('use').length,
+        periods: paths.map((path) => {
+          const transform = path.getCTM()!;
+          const length = path.getTotalLength();
+          const point = (fraction: number) =>
+            path.getPointAtLength(length * fraction).matrixTransform(transform);
+          const direction = (from: DOMPoint, to: DOMPoint) =>
+            Math.atan2(to.y - from.y, to.x - from.x);
+          // Typst emits an empty move before the first drawable point.
+          const start = point(0.0001);
+          const end = point(1);
+          return {
+            cubics: path.getAttribute('d')!.match(/c/gi)?.length ?? 0,
+            start: { x: start.x, y: start.y },
+            end: { x: end.x, y: end.y },
+            startAngle: direction(start, point(0.01)),
+            endAngle: direction(point(0.99), end),
+            crest: point(0.25).y,
+            trough: point(0.75).y,
+          };
+        }),
+      };
+    } finally {
+      svg.remove();
+    }
+  });
+  expect(curve.type).toBe('image/svg+xml');
+  expect(curve.glyphs).toBe(0);
+  expect(curve.periods).toHaveLength(3);
+  for (const [index, period] of curve.periods.entries()) {
+    expect(period.cubics).toBe(2);
+    expect(period.end.x - period.start.x).toBeGreaterThan(4);
+    expect(period.end.y).toBeCloseTo(period.start.y, 1);
+    expect((period.crest - period.start.y) * (period.trough - period.start.y)).toBeLessThan(0);
+    const next = curve.periods[index + 1];
+    if (next) {
+      expect(next.start.x).toBeCloseTo(period.end.x, 1);
+      expect(next.start.y).toBeCloseTo(period.end.y, 1);
+      expect(next.startAngle).toBeCloseTo(period.endAngle, 1);
+    }
   }
 });
 
@@ -210,15 +314,87 @@ test('long previews in both writing directions retain the content box and ellips
     await page.getByRole('checkbox', { name: '横排', exact: true }).setChecked(horizontal);
     await marker(page).hover();
     await expect(tooltip(page)).toBeVisible();
+    const svg = await renderedSvg(page);
+    expect(svg.paths).toBeGreaterThan(1);
     await expect(tooltip(page).locator('.marker-tooltip-ellipsis')).toBeVisible();
     await expect.poll(async () => (await previewLayout(page)).clipped).toBeLessThanOrEqual(1);
     const layout = await previewLayout(page);
-    expect(layout.overflow).toBeGreaterThan(1);
+    expect(layout.overflow).toBeLessThanOrEqual(1);
     expect(layout.excessSize).toBeLessThanOrEqual(1);
     expect(layout.outside).toBeLessThanOrEqual(1);
     await emptyHover(page);
     await expect(tooltip(page)).toHaveCount(0);
   }
+});
+
+test('vertical fullwidth punctuation centers its ink and ellipsis dots keep their spacing', async ({
+  page,
+}) => {
+  await project(page);
+  for (const punctuation of ['！', '？']) {
+    await editor(page).fill(punctuation);
+    await marker(page).hover();
+    const { width, bands } = await previewInk(page);
+    expect(bands.length).toBeGreaterThan(0);
+    const left = Math.min(...bands.map((band) => band.left));
+    const right = Math.max(...bands.map((band) => band.right));
+    expect(Math.abs((left + right + 1) / 2 - width / 2), punctuation).toBeLessThanOrEqual(2);
+    await emptyHover(page);
+    await expect(tooltip(page)).toHaveCount(0);
+  }
+
+  await page.getByRole('button', { name: 'Typst 源码', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Typst 源码' }).fill('……#strong[…]#text(fill: red)[…]');
+  await marker(page).hover();
+  const { bands } = await previewInk(page);
+  expect(bands).toHaveLength(12);
+  const middleRows = bands.map(({ top, bottom }) => (top + bottom) / 2);
+  const gaps = middleRows.slice(1).map((middle, index) => middle - middleRows[index]);
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(2);
+});
+
+test('the ideographic comma slopes down to the right in both preview directions', async ({
+  page,
+}) => {
+  await project(page);
+  await editor(page).fill('、');
+  const horizontal = page.getByRole('checkbox', { name: '横排', exact: true });
+  for (const isHorizontal of [false, true]) {
+    await horizontal.setChecked(isHorizontal);
+    await marker(page).hover();
+    await expect(previewImage(page)).toHaveAttribute('alt', '、', { timeout: 25_000 });
+    const { width, bands } = await previewInk(page);
+    expect(bands).toHaveLength(1);
+    const [ink] = bands;
+    expect(ink.bottomCenter - ink.topCenter).toBeGreaterThan(2);
+    if (!isHorizontal) {
+      expect(Math.abs((ink.left + ink.right + 1) / 2 - width / 2)).toBeLessThanOrEqual(2);
+    }
+    await emptyHover(page);
+    await expect(tooltip(page)).toHaveCount(0);
+  }
+});
+
+test('invalid Typst produces a hover diagnostic and a valid edit restores the SVG', async ({
+  page,
+}) => {
+  await project(page);
+  await page.getByRole('button', { name: 'Typst 源码', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Typst 源码' });
+  await source.fill('#undefined-dialogue');
+  await marker(page).hover();
+  await expect(tooltip(page).locator('.marker-tooltip-error')).toContainText('undefined-dialogue', {
+    timeout: 25_000,
+  });
+  await expect(previewImage(page)).toHaveCount(0);
+  await emptyHover(page);
+  await expect(tooltip(page)).toHaveCount(0);
+
+  await source.fill('#strong[修复译文]');
+  await marker(page).hover();
+  const svg = await renderedSvg(page);
+  expect(svg.glyphs).toBeGreaterThanOrEqual(4);
+  await expect(tooltip(page).locator('.marker-tooltip-error')).toHaveCount(0);
 });
 
 test('point artwork and number retain their image anchor through hover, list emphasis, selection, zoom and pan', async ({

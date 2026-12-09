@@ -5,13 +5,19 @@ export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in
 
 export type TextMark = "bold" | "italic" | "strike" | "emphasis";
 
-export type TextRun = { text: string, marks: Array<TextMark>, };
+export type RubyReading = { group: number, text: string, };
 
-export type RichText = { runs: Array<TextRun>, 
+export type TextRun = { text: string, marks: Array<TextMark>, ruby?: RubyReading, };
+
+export type RichText = { runs: Array<TextRun>,
 /**
- * Legacy text that was not confidently decoded. Exporters preserve it until edited.
+ * LabelPlus text that was not confidently decoded.
  */
-raw?: string, };
+raw?: string,
+/**
+ * The exact markup-mode Typst source. Runs are a derived editor projection.
+ */
+snippet?: string, sourceOnly?: boolean, };
 
 export type Geometry = { "type": "point", x: number, y: number, } | { "type": "rectangle", x: number, y: number, width: number, height: number, };
 
@@ -23,7 +29,9 @@ export type ImageDocument = { id: string, assetId: string, filename: string, wid
 
 export type ProjectDocument = { id: string, name: string, sourceLanguage: string, targetLanguage: string, images: Array<ImageDocument>, };
 
-export type EditorBookmark = { imageId: string, markerId: string, anchor: number, head: number, storedMarks: Array<TextMark>, 
+export type EditorMode = "visual" | "source";
+
+export type EditorBookmark = { imageId: string, markerId: string, anchor: number, head: number, storedMarks: Array<TextMark>, mode?: EditorMode,
 /**
  * Omitted for text history. False navigates without stealing editor focus.
  */

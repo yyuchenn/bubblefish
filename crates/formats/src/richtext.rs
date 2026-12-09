@@ -1,4 +1,4 @@
-//! BF 1.0 inline notation: `[text](\\加粗\\斜体\\划掉\\重点)`.
+//! Legacy LabelPlus inline notation: `[text](\\加粗\\斜体\\划掉\\重点)`.
 //! Unknown or ambiguous markup is retained literally with its original bytes.
 use bubblefish_core::{CoreError, RichText, TextMark, TextRun};
 
@@ -14,37 +14,44 @@ fn ordered(marks: &[TextMark]) -> Vec<TextMark> {
     .collect()
 }
 
-fn normalized(runs: &[TextRun]) -> Vec<TextRun> {
+fn append_run(result: &mut Vec<TextRun>, text: &str, marks: Vec<TextMark>) {
+    if let Some(previous) = result.last_mut().filter(|previous| previous.marks == marks) {
+        previous.text.push_str(text);
+    } else {
+        result.push(TextRun {
+            text: text.into(),
+            marks,
+            ruby: None,
+        });
+    }
+}
+
+fn labelplus_runs(runs: &[TextRun]) -> Vec<TextRun> {
     let mut result: Vec<TextRun> = Vec::new();
-    for run in runs {
-        if run.text.is_empty() {
-            continue;
-        }
-        let marks = ordered(&run.marks);
-        if let Some(previous) = result.last_mut().filter(|previous| previous.marks == marks) {
-            previous.text.push_str(&run.text);
-        } else {
-            result.push(TextRun {
-                text: run.text.clone(),
-                marks,
-            });
+    let mut runs = runs.iter().filter(|run| !run.text.is_empty()).peekable();
+    while let Some(run) = runs.next() {
+        append_run(&mut result, &run.text, ordered(&run.marks));
+        if let Some(ruby) = &run.ruby {
+            if runs.peek().and_then(|next| next.ruby.as_ref()) != Some(ruby) {
+                append_run(&mut result, &format!("（{}）", ruby.text), Vec::new());
+            }
         }
     }
     result
 }
 
 fn literal(source: &str) -> RichText {
-    RichText {
-        runs: if source.is_empty() {
-            Vec::new()
-        } else {
-            vec![TextRun {
-                text: source.to_owned(),
-                marks: Vec::new(),
-            }]
-        },
-        raw: Some(source.to_owned()),
-    }
+    let mut value = RichText::from_runs(if source.is_empty() {
+        Vec::new()
+    } else {
+        vec![TextRun {
+            text: source.to_owned(),
+            marks: Vec::new(),
+            ruby: None,
+        }]
+    });
+    value.raw = Some(source.to_owned());
+    value
 }
 
 fn parse_marks(mut source: &str) -> Option<Vec<TextMark>> {
@@ -99,11 +106,13 @@ pub fn parse_legacy_text(source: &str) -> RichText {
             runs.push(TextRun {
                 text: source[start..open].to_owned(),
                 marks: Vec::new(),
+                ruby: None,
             });
         }
         runs.push(TextRun {
             text: source[open + 1..close].to_owned(),
             marks,
+            ruby: None,
         });
         start = end + 1;
         scan = start;
@@ -112,18 +121,21 @@ pub fn parse_legacy_text(source: &str) -> RichText {
         runs.push(TextRun {
             text: source[start..].to_owned(),
             marks: Vec::new(),
+            ruby: None,
         });
     }
-    RichText {
-        runs: normalized(&runs),
-        raw: None,
-    }
+    RichText::from_runs(labelplus_runs(&runs))
 }
 
 pub fn export_legacy_text(text: &RichText) -> Result<String, CoreError> {
-    let runs = normalized(&text.runs);
+    if text.source_only == Some(true) {
+        return Err(crate::cannot_export(
+            "LabelPlus cannot represent this Typst translation",
+        ));
+    }
+    let runs = labelplus_runs(&text.runs);
     if let Some(raw) = &text.raw {
-        if normalized(&parse_legacy_text(raw).runs) == runs {
+        if labelplus_runs(&parse_legacy_text(raw).runs) == runs {
             return Ok(raw.clone());
         }
     }
@@ -133,7 +145,7 @@ pub fn export_legacy_text(text: &RichText) -> Result<String, CoreError> {
             result.push_str(&run.text);
         } else {
             if run.text.contains(']') {
-                return Err(crate::cannot_export("BF 1.0 cannot represent a formatted ']' character; remove formatting from that character"));
+                return Err(crate::cannot_export("LabelPlus cannot represent a formatted ']' character; remove formatting from that character"));
             }
             result.push('[');
             result.push_str(&run.text);
@@ -152,7 +164,7 @@ pub fn export_legacy_text(text: &RichText) -> Result<String, CoreError> {
     // Compare semantic runs to catch plain text accidentally becoming legacy markup,
     // including delimiters assembled across two adjacent runs.
     let decoded = parse_legacy_text(&result);
-    if normalized(&decoded.runs) != runs || decoded.raw.is_some() {
+    if labelplus_runs(&decoded.runs) != runs || decoded.raw.is_some() {
         return Err(crate::cannot_export("Text contains a legacy formatting delimiter that cannot be exported without changing its meaning"));
     }
     Ok(result)

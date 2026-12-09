@@ -15,8 +15,10 @@ test('shows the Bubblefish identity and release version throughout the workspace
     .locator('.menu-bar summary')
     .filter({ hasText: /^更多$/ })
     .click();
-  await header.getByRole('button', { name: '设置与外观', exact: true }).click();
-  await expect(page.locator('.settings-note')).toContainText('Bubblefish 0.4.0');
+  await header.getByRole('button', { name: '设置', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: '设置', exact: true });
+  await settings.getByRole('tab', { name: '更新' }).click();
+  await expect(settings.getByRole('tabpanel', { name: '更新' })).toContainText('当前版本 0.4.0');
 });
 
 test('uses fresh canonical stores while leaving the previous next databases intact', async ({

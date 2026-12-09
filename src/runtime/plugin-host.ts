@@ -9,6 +9,7 @@ import type {
 import type { PluginHostAdapter } from './plugins/types';
 import { RpcError, type RpcResult } from './plugins/rpc';
 import { assistanceText } from './assistance';
+import { translationSnippet, translationText } from './translation';
 import { operationsToCommands, stagedHandles } from './document-operations';
 import { readImageRegion, encodedImageMime } from './read-image';
 import type { Workbench } from './workbench';
@@ -136,7 +137,7 @@ export function createPluginHost(
         markers: image.markers.map((marker) => ({
           id: marker.id,
           geometry: marker.geometry,
-          translation: marker.translation.runs.map((run) => run.text).join(''),
+          translation: translationText(marker.translation),
           originalText: assistanceText(marker, 'originalText'),
           machineTranslation: assistanceText(marker, 'machineTranslation'),
         })),
@@ -405,7 +406,10 @@ export function createPluginHost(
       const marker = image.markers.find((entry) => entry.id === args.markerId);
       if (method === 'document.markers.get') return { result: json(marker ?? null) };
       if (!marker) throw new RpcError('missing_marker', '标记不存在');
-      if (method === 'document.translations.get') return { result: json(marker.translation) };
+      if (method === 'document.translations.get')
+        return {
+          result: json({ ...marker.translation, snippet: translationSnippet(marker.translation) }),
+        };
       if (method === 'document.assistance.get') return { result: json(marker.bunnyCache ?? {}) };
       throw new RpcError('unknown_host_method', `Unknown host method: ${method}`);
     },

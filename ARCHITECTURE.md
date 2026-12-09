@@ -14,7 +14,7 @@ Workbench + MutationCoordinator + CommandQueue + AssetStore
                           bubblefish-core / bubblefish-formats
 ```
 
-`crates/core` 只依赖 serde、serde_json 和 ts-rs。核心不知道文件路径、浏览器、Tauri、系统时钟和图片二进制。`crates/formats` 只负责旧协议编解码和导出损失校验。`crates/wasm` 提供 WASM 边界及两端共用的图片探测；`src-tauri` 负责文件选择、权限范围、读写、窗口、系统打开事件、最近文件、原生菜单，以及插件安装存储和原生子进程管理。`crates/plugin-protocol` 定义跨平台插件 DTO，`crates/plugin-sdk` 提供独立于文档核心的 Rust 插件 SDK。
+`crates/core` 管理文档并用 `typst-syntax` 解析译文。核心不知道文件路径、浏览器、Tauri、系统时钟和图片二进制。`crates/formats` 负责项目格式编解码。`crates/wasm` 提供文档 WASM 边界及两端共用的图片探测。`crates/typst-renderer` 独立编译 Typst 预览。`src-tauri` 负责文件选择、权限范围、读写、窗口、系统打开事件、最近文件、原生菜单、插件安装存储和原生子进程管理。`crates/plugin-protocol` 定义跨平台插件 DTO，`crates/plugin-sdk` 提供独立于文档核心的 Rust 插件 SDK。
 
 前端的 `runtime` 管理工作区、命令排队、保存、资源关联与快照。`App.svelte` 负责组合子系统、模态流程和全局操作；`WorkspaceHeader`、`ImageSidebar`、`TranslationPanel`、`Canvas` 和 `TranslationEditor` 分别管理菜单、图片、译文、画布及编辑器。组件通过 props/callbacks 协作，保留焦点、选择、缩放、拖动等瞬时状态。界面没有可独立修改的第二套文档历史，也不直接读写磁盘。
 
@@ -50,7 +50,7 @@ Workbench + MutationCoordinator + CommandQueue + AssetStore
 
 公开 Rust API 为 `Engine::new()`、`dispatch(Envelope) -> Reply` 和 `document(projectId) -> Result<ProjectDocument, CoreError>`。所有 DTO 使用 camelCase；Rust 定义是事实来源，`tools/typegen` 显式生成 `core.ts` 与 `plugins.ts`。测试和类型检查同时检查两份契约，不会重写生成文件。
 
-`ProjectDocument` 包含稳定的项目、图片和标记 ID。图片元数据记录 assetId、文件名、尺寸和可选校验值；`Geometry` 是 0..1 的点或矩形；`RichText` 是文字 run 与四种行内 mark。未知旧富文本保存在 `raw`，未编辑时可原样导出。缺图的宽高可以为零，几何仍按归一化坐标保存。
+`ProjectDocument` 包含稳定的项目、图片和标记 ID。图片元数据记录 assetId、文件名、尺寸和可选校验值。`Geometry` 是 0..1 的点或矩形。`RichText` 以 Typst snippet 保存译文，内核通过 Typst 语法树派生可视编辑所用的 runs、行内样式和 Ruby 分组。复杂源码保持原样并标为 `sourceOnly`。缺图的宽高可以为零，几何仍按归一化坐标保存。
 
 每个 Envelope 携带 sessionId 和 commandId。相同会话中的相同命令 ID 返回最初的 Reply，因此网络或 IPC 失败后的重试沿用原 Envelope。新命令应使用新 ID。核心失败同样结构化返回；输错参数不会使图片、历史、redo 分支或内容状态部分更新。
 
@@ -84,7 +84,7 @@ CommandQueue 一次仅发送一个请求。成功 Reply 在队列作业内部应
 
 点标记为固定 24 × 32px SVG，白色外轮廓的尖端朝下，内层使用当前颜色。根元素 `translate(-50%, -100%)` 使 SVG 的 `(12, 32)` 精确落在归一化坐标对应的图像位置，编号文字保持水平；缩放、平移、选中和悬停只改变视图、颜色或透明度，不改变锚点。
 
-标记强调复用画布和翻译列表共享的 hover ID，悬浮气泡单独跟踪图片标记的鼠标悬浮。气泡在画布视口内按屏幕像素布局，读取 RichText runs 和横排样式，不随图片缩放。编辑器偏好保存在 `bubblefish.editor`，默认开启气泡、关闭自动定位。App 仅在列表选择和标记导航完成后定位，并以请求标识与当前选择校验阻止旧异步定位覆盖较新的操作。
+标记强调复用画布和翻译列表共享的 hover ID，悬浮气泡单独跟踪图片标记的鼠标悬浮。Typst 预览在桌面的原生子进程或网页的独立 WASM Worker 中编译，气泡显示 SVG 字形并按屏幕像素定位。渲染源码、资源与缓存独立于文档命令队列。渲染器设置与导入的资源保存在 `bubblefish-typst` IndexedDB，Typst 通过虚拟文件系统读取。编辑器偏好保存在 `bubblefish.editor`，默认开启气泡、关闭自动定位。App 在列表选择和标记导航完成后定位，并以请求标识与当前选择校验过滤迟到的异步结果。
 
 翻译排序在组件内维护候选 ID 顺序、等高占位和固定浮动卡片，FLIP 仅影响视觉位置；插入计算扣除动画位移，自动滚动后重新计算。松手只提交一次原有 `reorderMarkers` 命令；等待确认或传输重试期间保留候选顺序，权威 patch 完成渲染后再清除。候选排序、气泡与偏好均不进入项目文档和撤销历史。
 
@@ -96,7 +96,7 @@ Escape 在适用时把焦点还给触发器；Tab、项目/图片切换、模态
 
 ## 文件、图片和持久化
 
-BF 1.0 保持 gzip/tar + JSON，LabelPlus 保持文本协议；内部稳定 ID 在边界转换为旧协议索引。bunny_cache 数据绑定标记对象，重排/删除/撤销后按当前索引重新导出。未知扩展不参与核心业务模型，导入报告要求另存以保护来源文件。
+BF 1.0 保持 gzip/tar + JSON，标记 `text` 保存原始 Typst snippet。LabelPlus 保持自己的文本协议，转换可视编辑支持的行内样式，将 Ruby 注音作为全角括号内的普通文本附在对应正文后。复杂 Typst 源码等无法转换的内容会报告具体标记。内部稳定 ID 在边界转换为文件索引。bunny_cache 数据绑定标记对象，重排／删除／撤销后按当前索引重新导出。未知扩展导入时要求另存以保护来源文件。
 
 导入在解析及全部图片匹配完成后才加入工作区；缺图时留在匹配界面，不支持跳过缺图继续打开。重新关联由 assetId 映射到实际资源，校验值在边界统一去除可选 `md5:` 前缀并归一化大小写。AssetStore 持有浏览器 File/Blob URL 或桌面路径及缩略图；文档和历史只持有元数据。关闭项目或取消导入后释放无项目使用的资源，同时删图撤销所需的资源仍由该项目保留。
 
@@ -108,7 +108,7 @@ BF 1.0 保持 gzip/tar + JSON，LabelPlus 保持文本协议；内部稳定 ID �
 
 自动快照在有修改且距上次快照满 30 秒，或历史深度增加 20 项时触发，存储在 `bubblefish` IndexedDB 中。快照同时保留完整的内部结构化文档和可导出的 BF 字节，不包含图片；总容量 50 MiB 按两者合计，写入前按时间清理最旧记录。
 
-旧 BF 无法表达的内容也保存在内部文档中，此时记录导出原因、禁用 BF 下载并保留恢复入口。恢复创建新的未保存项目，重新完成图片关联；旧版仅有 BF 字节的快照仍可读取。超过单条上限或持久化失败会报告，失败后延迟重试。
+BF 导出失败时记录原因并保留内部文档恢复入口。恢复创建新的未保存项目，重新完成图片关联。超过单条上限或持久化失败会报告，失败后延迟重试。
 
 ## 扩展与验证
 

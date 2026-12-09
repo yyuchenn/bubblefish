@@ -1,4 +1,5 @@
 import type { ProjectDocument } from '../generated/core';
+import { openDatabase } from './indexed-db';
 export interface Snapshot {
   id: string;
   projectName: string;
@@ -13,13 +14,7 @@ const size = (snapshot: Pick<Snapshot, 'bytes' | 'document'>) =>
   (snapshot.document ? new TextEncoder().encode(JSON.stringify(snapshot.document)).byteLength : 0);
 
 function database(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('bubblefish', 1);
-    request.onupgradeneeded = () =>
-      request.result.createObjectStore('snapshots', { keyPath: 'id' });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  return openDatabase('bubblefish', '快照存储', { snapshots: { keyPath: 'id' } });
 }
 async function transaction<T>(
   mode: IDBTransactionMode,

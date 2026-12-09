@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { canvasSheetBounds } from './canvas-actions';
 import { historyFromMenu } from './history-actions';
+import { openSettings } from './settings-actions';
 import { resolve } from 'node:path';
 
 const images = [1, 2].map((n) => resolve(`tests/fixtures/images/page-${n}.png`));
@@ -49,11 +50,8 @@ async function addRectangle(page: Page) {
   await expect(marker(page, count + 1)).toHaveClass(/rectangle/);
   await expect(page.locator('.editor-heading strong')).toHaveText(`#${count + 1}`);
 }
-async function openSettings(page: Page) {
-  await page.locator('.activity-bar').getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '设置与外观', exact: true });
-  await expect(dialog).toBeVisible();
-  return dialog;
+async function editorSettings(page: Page) {
+  return (await openSettings(page, '编辑')).getByRole('tabpanel', { name: '编辑' });
 }
 async function closeSettings(page: Page) {
   await page.keyboard.press('Escape');
@@ -120,22 +118,17 @@ test('point and rectangle emphasis follows canvas, full list row and selection; 
 
   await marker(page, 1).hover();
   await expect(marker(page, 1)).toHaveCSS('opacity', '1');
-  await expect(tooltip(page)).toContainText('粗体预览');
-  await expect(tooltip(page).locator('.marker-tooltip-content')).toHaveCSS(
-    'writing-mode',
-    'vertical-rl',
-  );
-  await expect(tooltip(page).locator('span.bold').first()).toHaveCSS('font-weight', '700');
+  await expect(tooltip(page).locator('img')).toHaveAttribute('alt', /粗体预览/, {
+    timeout: 25_000,
+  });
+  await expect(tooltip(page)).not.toHaveClass(/horizontal/);
   await expect(tooltip(page)).toHaveCSS('pointer-events', 'none');
 
   await marker(page, 2).hover();
   await expect(marker(page, 1)).toHaveCSS('opacity', '0.5');
   await expect(marker(page, 2)).toHaveCSS('opacity', '1');
-  await expect(tooltip(page)).toHaveText('横排预览');
-  await expect(tooltip(page).locator('.marker-tooltip-content')).toHaveCSS(
-    'writing-mode',
-    'horizontal-tb',
-  );
+  await expect(tooltip(page).locator('img')).toHaveAttribute('alt', '横排预览');
+  await expect(tooltip(page)).toHaveClass(/horizontal/);
 
   await page.getByRole('button', { name: '定位标记 1', exact: true }).hover();
   await expect(marker(page, 1)).toHaveCSS('opacity', '1');
@@ -171,7 +164,7 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   page,
 }) => {
   await ready(page);
-  let settings = await openSettings(page);
+  let settings = await editorSettings(page);
   await expect(settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true })).toBeChecked();
   await expect(
     settings.getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true }),
@@ -181,7 +174,7 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   await closeSettings(page);
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true');
-  settings = await openSettings(page);
+  settings = await editorSettings(page);
   await expect(
     settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }),
   ).not.toBeChecked();
@@ -194,12 +187,14 @@ test('editor settings have conservative navigation defaults, persist, and immedi
   await editor(page).fill('开关预览');
   await marker(page, 1).hover();
   await expect(tooltip(page)).toHaveCount(0);
-  settings = await openSettings(page);
+  settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }).check();
   await closeSettings(page);
   await marker(page, 1).hover();
-  await expect(tooltip(page)).toHaveText('开关预览');
-  settings = await openSettings(page);
+  await expect(tooltip(page).locator('img')).toHaveAttribute('alt', '开关预览', {
+    timeout: 25_000,
+  });
+  settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '悬浮气泡预览', exact: true }).uncheck();
   await closeSettings(page);
   await marker(page, 1).hover();
@@ -232,7 +227,7 @@ test('automatic locate applies to list and both Tab paths across images while ex
   await expect(editor(page)).toHaveText('第一页第二项');
   await expect.poll(() => sheetPosition(page)).toEqual(explicitlyLocated);
 
-  const settings = await openSettings(page);
+  const settings = await editorSettings(page);
   await settings.getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true }).check();
   await closeSettings(page);
   const width = (await sheetPosition(page)).width;
@@ -257,7 +252,7 @@ test('automatic locate applies to list and both Tab paths across images while ex
   await expectCentered(page, 1);
 
   await (
-    await openSettings(page)
+    await editorSettings(page)
   )
     .getByRole('checkbox', { name: '切换标记时自动定位到标记', exact: true })
     .uncheck();
@@ -487,4 +482,96 @@ test('dragging at the list edge scrolls and continues previewing while the point
   await page.mouse.up();
   await expect(page.locator('.translation-drag-ghost')).toHaveCount(0);
   await expect(item(page, 12)).toContainText('第1项');
+});
+
+test('ruby keeps formatted base text through source switching, editing and undo', async ({
+  page,
+}) => {
+  await ready(page);
+  await createProject(page);
+  await addPoint(page, 0.25, 0.25);
+  const visual = editor(page);
+  const ruby = visual.locator('ruby');
+  const rubyButton = page.getByRole('button', { name: 'Ruby 注音' });
+
+  await visual.fill('星海');
+  await visual.press('Home');
+  await visual.press('Shift+ArrowRight');
+  await page.getByRole('button', { name: '加粗', exact: true }).click();
+  await visual.press(`${mod}+a`);
+  await rubyButton.click();
+  await page.getByRole('textbox', { name: '注音', exact: true }).fill('ほしうみ');
+  await page.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(ruby).toHaveCount(1);
+  await expect(ruby.locator('span')).toHaveText('星海');
+  await expect(ruby.locator('strong')).toHaveText('星');
+  await expect(ruby.locator('rt')).toHaveText('ほしうみ');
+
+  await page.getByRole('button', { name: 'Typst 源码' }).click();
+  await expect(page.getByRole('textbox', { name: 'Typst 源码' })).toContainText('#ruby(');
+  await page.getByRole('button', { name: '可视编辑' }).click();
+  await expect(ruby.locator('rt')).toHaveText('ほしうみ');
+  await expect(ruby.locator('strong')).toHaveText('星');
+
+  await visual.press('End');
+  await rubyButton.click();
+  const reading = page.getByRole('textbox', { name: '注音', exact: true });
+  await expect(reading).toHaveValue('ほしうみ');
+  await reading.fill('せいかい');
+  await page.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(ruby.locator('rt')).toHaveText('せいかい');
+
+  await rubyButton.click();
+  await page.getByRole('button', { name: '移除注音' }).click();
+  await expect(ruby).toHaveCount(0);
+  await historyFromMenu(page, 'undo');
+  await expect(ruby.locator('rt')).toHaveText('せいかい');
+});
+
+test('source-only Typst stays editable and undo restores its exact source and mode', async ({
+  page,
+}) => {
+  await ready(page);
+  await createProject(page);
+  await addPoint(page, 0.25, 0.25);
+  const source = page.getByRole('textbox', { name: 'Typst 源码' });
+  const readSource = () =>
+    source
+      .locator('p')
+      .allTextContents()
+      .then((lines) => lines.join('\n'));
+  const code = '#let dialogue = [任意 Typst]\n\n#dialogue';
+  const visualMode = page.getByRole('button', { name: '可视编辑' });
+
+  await page.getByRole('button', { name: 'Typst 源码' }).click();
+  await source.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+    );
+  }, code);
+  await visualMode.click();
+  await expect(page.getByRole('status').filter({ hasText: '该片段包含' })).toBeVisible();
+  await expect.poll(readSource).toBe(code);
+  await source.press(`${mod}+f`);
+  const search = page.getByRole('textbox', { name: '查找文本', exact: true });
+  await search.fill('任意 Typst');
+  await expect(page.getByTestId('search-count')).toContainText('1 处匹配');
+  await search.press('Enter');
+  await expect(source.locator('.search-current-match')).toHaveText('任意 Typst');
+  await search.press('Escape');
+
+  const editableCode = '*可视内容*';
+  await source.fill(editableCode);
+  await visualMode.click();
+  await expect(editor(page).locator('strong')).toHaveText('可视内容');
+  await page.getByRole('button', { name: 'Typst 源码' }).click();
+  await expect.poll(readSource).toBe(editableCode);
+  await visualMode.click();
+  await expect(editor(page).locator('strong')).toHaveText('可视内容');
+  await historyFromMenu(page, 'undo');
+  await expect.poll(readSource).toBe(code);
+  await historyFromMenu(page, 'redo');
+  await expect.poll(readSource).toBe(editableCode);
 });

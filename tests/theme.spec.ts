@@ -37,10 +37,12 @@ async function themeCard(page: Page, theme: Theme) {
     .locator('.menu-bar summary')
     .filter({ hasText: /^更多$/ })
     .click();
-  await header.getByRole('button', { name: '设置与外观', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '设置与外观', exact: true });
+  await header.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog).toBeVisible();
-  return dialog.getByRole('button', { name: new RegExp(`^${themeLabels[theme]}`) });
+  return dialog
+    .getByRole('tabpanel', { name: '外观' })
+    .getByRole('button', { name: new RegExp(`^${themeLabels[theme]}`) });
 }
 
 for (const [initialScheme, initialTheme, nextScheme, nextTheme] of [
@@ -121,7 +123,7 @@ for (const [colorScheme, theme, nextScheme] of [
     await page.emulateMedia({ colorScheme });
     await ready(page);
     const card = await themeCard(page, theme);
-    await expect(card).toHaveClass(/chosen/);
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
     expect(await storedTheme(page)).toBeNull();
     await card.click();
     expect(await storedTheme(page)).toBe(theme);

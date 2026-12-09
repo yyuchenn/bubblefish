@@ -1,9 +1,10 @@
-/** A search range addresses UTF-16 offsets in the complete plain-text field. */
+/** A search range uses UTF-16 offsets in visible text or Typst source. */
 export interface SearchHighlight {
   projectId: string;
   imageId: string;
   markerId: string;
   field: 'translation' | 'originalText' | 'machineTranslation';
+  sourceOnly?: boolean;
   from: number;
   to: number;
   text: string;

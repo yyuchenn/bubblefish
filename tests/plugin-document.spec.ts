@@ -1,4 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { canvasSheetBounds } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -17,10 +18,6 @@ test.beforeAll(async () => {
       `examples/plugins/${name}`,
     ]);
 });
-async function center(page: Page) {
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  return page.getByRole('dialog', { name: '插件管理', exact: true });
-}
 async function createProject(page: Page, name = '文档插件回归', images = ['page-1.png']) {
   await header(page)
     .locator('.menu-bar summary')
@@ -48,7 +45,7 @@ async function setup(
     timeout: 30_000,
   });
   await createProject(page, '文档插件回归', images);
-  const dialog = await center(page);
+  const dialog = await openSettings(page, '插件');
   await dialog
     .getByLabel('安装插件包', { exact: true })
     .setInputFiles(resolve(`dist/plugins/example.${name}.bfplugin`));

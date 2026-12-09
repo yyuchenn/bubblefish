@@ -381,8 +381,9 @@ fn text(value: &str) -> RichText {
         runs: vec![TextRun {
             text: value.into(),
             marks: vec![],
+            ruby: None,
         }],
-        raw: None,
+        ..RichText::default()
     }
 }
 fn bookmark(anchor: u32, head: u32) -> EditorBookmark {
@@ -392,6 +393,7 @@ fn bookmark(anchor: u32, head: u32) -> EditorBookmark {
         anchor,
         head,
         stored_marks: vec![TextMark::Bold],
+        mode: None,
         focus_editor: None,
     }
 }
@@ -549,6 +551,7 @@ fn canvas_history_roundtrips_navigation_without_requesting_editor_focus() {
         anchor: 1,
         head: 1,
         stored_marks: vec![],
+        mode: None,
         focus_editor: Some(false),
     };
     h.group(

@@ -5,7 +5,9 @@ import { watch } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { delimiter } from 'node:path';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { gzip } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const command = process.argv[2];
@@ -51,7 +53,7 @@ async function run(binary, args, options) {
 const node = (path, args = []) =>
   run(process.execPath, [join(root, 'node_modules', path), ...args]);
 
-async function sourceHash() {
+async function sourceHash(paths) {
   const hash = createHash('sha256');
   async function visit(path) {
     const info = await stat(path);
@@ -62,20 +64,17 @@ async function sourceHash() {
       hash.update(await readFile(path));
     }
   }
-  for (const name of [
-    'Cargo.lock',
-    'Cargo.toml',
-    'crates/core',
-    'crates/formats',
-    'crates/wasm',
-    'scripts/run.mjs',
-  ])
+  for (const name of ['Cargo.lock', 'Cargo.toml', 'scripts/run.mjs', ...paths])
     await visit(join(root, name));
   return hash.digest('hex');
 }
 async function wasm(release = false) {
   await mkdir(join(root, '.cache'), { recursive: true });
-  const fingerprint = `${release ? 'release' : 'dev'}:${await sourceHash()}`;
+  const fingerprint = `${release ? 'release' : 'dev'}:${await sourceHash([
+    'crates/core',
+    'crates/formats',
+    'crates/wasm',
+  ])}`;
   const cachePath = join(root, '.cache', 'wasm-build');
   const cached = await readFile(cachePath, 'utf8').catch(() => '');
   if (cached === fingerprint && existsSync(join(root, 'src/wasm/bubblefish_wasm_bg.wasm'))) return;
@@ -93,6 +92,46 @@ async function wasm(release = false) {
     '--',
     '--locked',
   ]);
+  await writeFile(cachePath, fingerprint);
+}
+async function typstWasm() {
+  const fingerprint = await sourceHash(['crates/typst-renderer', 'typst-packages']);
+  const cachePath = join(root, '.cache', 'typst-wasm-build');
+  const cached = await readFile(cachePath, 'utf8').catch(() => '');
+  const output = 'src/wasm/bubblefish_typst_renderer';
+  const name = 'bubblefish_typst_renderer';
+  const modulePath = join(root, output, `${name}_bg.wasm`);
+  const compressedPath = `${modulePath}.bin`;
+  if (cached === fingerprint && existsSync(compressedPath)) return;
+  await node('wasm-pack/run.js', [
+    'build',
+    'crates/typst-renderer',
+    '--target',
+    'web',
+    '--out-dir',
+    `../../${output}`,
+    '--out-name',
+    name,
+    '--release',
+    '--no-pack',
+    '--',
+    '--locked',
+  ]);
+  // Supply the compressed compiler explicitly so the bundler does not emit an
+  // additional raw WASM asset that exceeds the static host's 25 MiB file limit.
+  const bindingsPath = join(root, output, `${name}.js`);
+  const bindings = await readFile(bindingsPath, 'utf8');
+  const defaultModule = `module_or_path = new URL('${name}_bg.wasm', import.meta.url);`;
+  if (!bindings.includes(defaultModule)) throw new Error('Unexpected Typst WASM bindings');
+  await writeFile(
+    bindingsPath,
+    bindings.replace(defaultModule, "throw new Error('Provide the compressed Typst WASM module');"),
+  );
+  const compressed = await promisify(gzip)(await readFile(modulePath), { level: 9 });
+  if (compressed.length > 25 * 1024 * 1024) {
+    throw new Error('Compressed Typst compiler exceeds the static host file size limit');
+  }
+  await writeFile(compressedPath, compressed);
   await writeFile(cachePath, fingerprint);
 }
 async function vite(build, desktop) {
@@ -114,6 +153,7 @@ async function waitForDevServer() {
 }
 async function webDevelopment() {
   await wasm();
+  await typstWasm();
   const { createServer } = await import('vite');
   const option = (name) => {
     const inline = extra.find((value) => value.startsWith(`${name}=`));
@@ -153,6 +193,7 @@ async function webDevelopment() {
       try {
         console.log('[core] Rust sources changed; rebuilding WASM…');
         await wasm();
+        await typstWasm();
         server.ws.send({ type: 'full-reload' });
       } catch (error) {
         console.error(
@@ -173,6 +214,11 @@ async function webDevelopment() {
     watch(join(root, 'crates'), { recursive: true }, (_event, filename) => {
       const path = String(filename || '');
       if (path.endsWith('.rs') || path.endsWith('Cargo.toml')) changed();
+    }),
+  );
+  watchers.push(
+    watch(join(root, 'typst-packages'), { recursive: true }, (_event, filename) => {
+      if (/\.(typ|toml)$/.test(String(filename))) changed();
     }),
   );
   watchers.push(
@@ -212,6 +258,8 @@ async function main() {
         '-p',
         'bubblefish-wasm',
         '-p',
+        'bubblefish-typst-renderer',
+        '-p',
         'bubblefish-desktop',
         '--lib',
         '--locked',
@@ -232,6 +280,8 @@ async function main() {
         'check',
         '-p',
         'bubblefish-wasm',
+        '-p',
+        'bubblefish-typst-renderer',
         '--target',
         'wasm32-unknown-unknown',
         '--locked',
@@ -240,11 +290,14 @@ async function main() {
     case 'build:wasm':
       await run(process.execPath, [join(root, 'scripts/check-identity.mjs')]);
       return wasm(true);
+    case 'build:typst-wasm':
+      return typstWasm();
     case 'dev:web':
       return webDevelopment();
     case 'build:web':
       await run(process.execPath, [join(root, 'scripts/check-identity.mjs')]);
       await wasm(true);
+      await typstWasm();
       return vite(true, false);
     case 'build:desktop':
       await run(process.execPath, [join(root, 'scripts/check-identity.mjs')]);

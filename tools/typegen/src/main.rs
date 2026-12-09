@@ -7,6 +7,7 @@ fn declarations() -> String {
     let declarations = [
         serde_json::Value::decl(&cfg),
         TextMark::decl(&cfg),
+        RubyReading::decl(&cfg),
         TextRun::decl(&cfg),
         RichText::decl(&cfg),
         Geometry::decl(&cfg),
@@ -14,6 +15,7 @@ fn declarations() -> String {
         Marker::decl(&cfg),
         ImageDocument::decl(&cfg),
         ProjectDocument::decl(&cfg),
+        EditorMode::decl(&cfg),
         EditorBookmark::decl(&cfg),
         MutationOrigin::decl(&cfg),
         HistoryMeta::decl(&cfg),
@@ -34,8 +36,11 @@ fn declarations() -> String {
     );
     for declaration in declarations {
         result.push_str("export ");
-        result.push_str(&declaration);
-        result.push_str("\n\n");
+        for line in declaration.lines() {
+            result.push_str(line.trim_end());
+            result.push('\n');
+        }
+        result.push('\n');
     }
     result
 }
@@ -53,8 +58,10 @@ fn plugin_declarations() -> String {
         BeforeCommitHookInfo::decl(&cfg),
         PluginGeometry::decl(&cfg),
         PluginTextMark::decl(&cfg),
+        PluginRubyReading::decl(&cfg),
         PluginTextRun::decl(&cfg),
         PluginRichText::decl(&cfg),
+        PluginTypstSource::decl(&cfg),
         PluginTranslation::decl(&cfg),
         PluginMarkerStyle::decl(&cfg),
         PluginMarker::decl(&cfg),

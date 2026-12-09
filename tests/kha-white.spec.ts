@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { canvasSheetBounds } from './canvas-actions';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
@@ -51,12 +52,8 @@ test.describe('real Kha White ONNX OCR', () => {
   test.afterAll(async () => {
     await rm(corrupted, { force: true });
   });
-  async function center(page: Page) {
-    await page.getByRole('button', { name: '插件管理', exact: true }).click();
-    return page.getByRole('dialog', { name: '插件管理', exact: true });
-  }
   async function panel(page: Page) {
-    const dialog = await center(page);
+    const dialog = await openSettings(page, '插件');
     await dialog.getByRole('button', { name: 'Kha White OCR 模型管理', exact: true }).click();
     const frame = page.frameLocator('iframe[title="Kha White OCR 模型管理"]');
     await expect(frame.locator('#model-state')).toContainText('web-wasm');
@@ -91,7 +88,7 @@ test.describe('real Kha White ONNX OCR', () => {
     await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true', {
       timeout: 30_000,
     });
-    const manager = await center(page);
+    const manager = await openSettings(page, '插件');
     await manager.getByLabel('安装插件包', { exact: true }).setInputFiles(plugin);
     await manager
       .getByRole('article', { name: 'Kha White OCR', exact: true })
@@ -183,7 +180,7 @@ test.describe('real Kha White ONNX OCR', () => {
     const selfTest = JSON.parse((await frame.locator('#result').textContent())!);
     expect(selfTest).toMatchObject({ text: expected, tokenIds, backend: 'web-wasm', passed: true });
     await page.getByRole('button', { name: '关闭插件面板', exact: true }).click();
-    const commandManager = await center(page);
+    const commandManager = await openSettings(page, '插件');
     const commandCard = commandManager.getByRole('article', { name: 'Kha White OCR', exact: true });
     await commandCard.getByRole('button', { name: '查询 Kha White OCR 状态', exact: true }).click();
     const stateFeedback = commandCard.getByRole('region', {
@@ -276,7 +273,7 @@ test.describe('real Kha White ONNX OCR', () => {
       await context.setOffline(false);
     }
     await page.getByRole('button', { name: '关闭插件面板', exact: true }).click();
-    const lifecycle = await center(page);
+    const lifecycle = await openSettings(page, '插件');
     const card = lifecycle.getByRole('article', { name: 'Kha White OCR', exact: true });
     await card.getByRole('button', { name: '停用', exact: true }).click();
     await expect(card.getByText('已停用', { exact: true })).toBeVisible();
@@ -289,7 +286,7 @@ test.describe('real Kha White ONNX OCR', () => {
     await frame.locator('#remove').click();
     await expect(frame.locator('#model-state')).toContainText('尚未导入模型');
     await page.getByRole('button', { name: '关闭插件面板', exact: true }).click();
-    const again = await center(page);
+    const again = await openSettings(page, '插件');
     await again
       .getByRole('article', { name: 'Kha White OCR', exact: true })
       .getByRole('button', { name: '卸载', exact: true })

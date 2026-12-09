@@ -52,21 +52,38 @@ pub enum Geometry {
     },
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RichText {
     pub runs: Vec<TextRun>,
-    /// Legacy text that was not confidently decoded. Exporters preserve it until edited.
+    /// LabelPlus text that was not confidently decoded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub raw: Option<String>,
+    /// The exact markup-mode Typst source. Runs are a derived editor projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub snippet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source_only: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TextRun {
     pub text: String,
     pub marks: Vec<TextMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ruby: Option<RubyReading>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RubyReading {
+    pub group: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -93,8 +110,18 @@ pub struct EditorBookmark {
     pub anchor: u32,
     pub head: u32,
     pub stored_marks: Vec<TextMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mode: Option<EditorMode>,
     /// Omitted for text history. False navigates without stealing editor focus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub focus_editor: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum EditorMode {
+    Visual,
+    Source,
 }

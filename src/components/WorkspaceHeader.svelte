@@ -220,11 +220,10 @@
         >
         <div class="menu-popover">
           <button onclick={() => choose(() => onaction('app.snapshots'))}>快照</button>
-          <button onclick={() => choose(onsettings)}>设置与外观</button>
+          <button onclick={() => choose(onsettings)}>设置</button>
           {#if platform.desktop}
             <button onclick={() => choose(() => onaction('app.checkUpdates'))}>检查更新</button>
           {/if}
-          <button onclick={() => choose(() => onaction('app.plugins'))}>插件管理</button>
           {#each pluginCommands as command}
             <button
               disabled={command.disabled}

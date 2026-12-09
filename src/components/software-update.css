@@ -1,11 +1,7 @@
-.software-update {
-  border-top: 1px solid var(--line);
-  margin-top: 22px;
-  padding-top: 20px;
-}
 .software-update h3 {
   color: var(--strong);
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 600;
   margin: 0 0 10px;
 }
 .software-update p {
@@ -24,6 +20,7 @@
 }
 .update-notes {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   max-height: 150px;
   overflow: auto;
 }
@@ -33,6 +30,9 @@
   align-items: center;
   gap: 10px;
   margin: 13px 0;
+}
+.update-actions {
+  flex-wrap: wrap;
 }
 .update-actions a,
 .software-update > a {
@@ -72,7 +72,6 @@
   margin-top: 3px;
 }
 .update-preferences select {
-  margin-left: auto;
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 5px;

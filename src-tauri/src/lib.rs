@@ -25,6 +25,7 @@ mod local_resources;
 pub mod panel_theme;
 mod plugin_commands;
 mod plugin_host;
+pub mod typst_renderer;
 mod updater;
 use plugin_commands::*;
 
@@ -266,6 +267,10 @@ fn queue_open(app: &tauri::AppHandle, paths: impl IntoIterator<Item = PathBuf>) 
 #[tauri::command]
 fn core_ready(state: tauri::State<'_, HostState>) {
     state.core_started.store(true, Ordering::SeqCst);
+}
+#[tauri::command]
+fn core_inspect_translation(snippet: String) -> bubblefish_core::RichText {
+    bubblefish_core::RichText::from_snippet(snippet)
 }
 #[tauri::command]
 fn core_dispatch(state: tauri::State<'_, HostState>, envelope: Envelope) -> Result<Reply, String> {
@@ -763,7 +768,7 @@ fn setup_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
         .build()?;
     let more = SubmenuBuilder::new(app, "更多")
         .text("app.snapshots", "快照")
-        .text("app.settings", "设置与外观")
+        .text("app.settings", "设置")
         .build()?;
     app.set_menu(
         MenuBuilder::new(app)
@@ -776,6 +781,7 @@ fn setup_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let builder = tauri::Builder::default()
         .manage(HostState::default())
+        .manage(typst_renderer::TypstState::default())
         .register_asynchronous_uri_scheme_protocol("bf-plugin", |context, request, responder| {
             let manager = context
                 .app_handle()
@@ -931,6 +937,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             core_ready,
             core_dispatch,
+            core_inspect_translation,
             core_acknowledge,
             core_history,
             core_preview,
@@ -938,6 +945,7 @@ pub fn run() {
             core_import,
             core_export,
             core_probe_image,
+            typst_renderer::typst_render,
             platform_pick,
             platform_read,
             platform_scan_images,
@@ -985,6 +993,7 @@ pub fn run() {
         .expect("Failed to initialize Bubblefish");
     app.run(|app, event| match event {
         tauri::RunEvent::Exit => {
+            app.state::<typst_renderer::TypstState>().shutdown();
             app.state::<std::sync::Arc<plugin_host::PluginManager>>()
                 .shutdown();
         }

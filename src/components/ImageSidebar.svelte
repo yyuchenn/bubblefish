@@ -95,7 +95,9 @@
 
   function markerSummary(image: ImageDocument) {
     const emptyCount = image.markers.filter(
-      (marker) => !marker.translation.runs.some((run) => run.text.trim().length > 0),
+      (marker) =>
+        !marker.translation.snippet?.trim() &&
+        !marker.translation.runs.some((run) => run.text.trim().length > 0),
     ).length;
     return `${image.markers.length} 个标记${emptyCount ? ` · ${emptyCount} 个空标记` : ''}`;
   }

@@ -6,7 +6,7 @@ import { testServerPort, testServerUrl } from './server';
 
 async function newestRustInput(path: string): Promise<number> {
   const info = await stat(path);
-  if (!info.isDirectory()) return /\.(rs|toml|lock)$/.test(path) ? info.mtimeMs : 0;
+  if (!info.isDirectory()) return /\.(rs|toml|lock|typ)$/.test(path) ? info.mtimeMs : 0;
   const timestamps = await Promise.all(
     (await readdir(path)).map((name) => newestRustInput(`${path}/${name}`)),
   );
@@ -29,6 +29,22 @@ export default async function setup() {
       windowsHide: true,
       maxBuffer: 8 * 1024 * 1024,
       timeout: 180_000,
+    });
+  }
+  const typstInput = await Promise.all(
+    ['Cargo.toml', 'Cargo.lock', 'crates/typst-renderer', 'typst-packages'].map(newestRustInput),
+  );
+  const typstBuild = await stat(
+    'src/wasm/bubblefish_typst_renderer/bubblefish_typst_renderer_bg.wasm.bin',
+  )
+    .then((info) => info.mtimeMs)
+    .catch(() => 0);
+  if (!typstBuild || Math.max(...typstInput) > typstBuild) {
+    await promisify(execFile)(process.execPath, ['scripts/run.mjs', 'build:typst-wasm'], {
+      cwd: resolve('.'),
+      windowsHide: true,
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 600_000,
     });
   }
   const available = async () => {

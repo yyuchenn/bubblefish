@@ -4,6 +4,7 @@ import type { PluginManager } from './plugins';
 import { platform } from './platform';
 import { id } from './assets';
 import { message, type Workbench } from './workbench';
+import { translationFromPlainText } from './translation';
 
 export function assistanceText(
   marker: Marker | undefined,
@@ -308,7 +309,7 @@ export class AssistanceService {
       projectId,
       imageId,
       marker.id,
-      { runs: [{ text: assistanceText(marker, 'machineTranslation'), marks: [] }] },
+      translationFromPlainText(assistanceText(marker, 'machineTranslation')),
       '采用机器译文',
     );
   }

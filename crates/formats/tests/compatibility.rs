@@ -175,7 +175,10 @@ fn decompression_limit_is_enforced_before_tar_parsing() {
 fn labelplus_accepts_bom_lf_crlf_and_legacy_style_names() {
     let source = include_str!("fixtures/legacy.lp");
     let result = import_project(source.as_bytes(), Format::Labelplus, "test".into()).unwrap();
-    let crlf = format!("\u{feff}{}", source.replace('\n', "\r\n"));
+    let crlf = format!(
+        "\u{feff}{}",
+        source.replace("\r\n", "\n").replace('\n', "\r\n")
+    );
     assert_eq!(
         result.document,
         import_project(crlf.as_bytes(), Format::Labelplus, "test".into())
@@ -264,8 +267,9 @@ fn labelplus_rejects_invalid_headers_coordinates_and_separator_collisions() {
             runs: vec![TextRun {
                 text: source.into(),
                 marks: vec![],
+                ruby: None,
             }],
-            raw: None,
+            ..RichText::default()
         };
         assert!(export_project(&document, Format::Labelplus).is_err());
     }
@@ -314,28 +318,32 @@ fn unsafe_rich_text_reports_loss_instead_of_silently_changing_meaning() {
             runs: vec![TextRun {
                 text: "a]b".into(),
                 marks: vec![TextMark::Bold],
+                ruby: None,
             }],
-            raw: None,
+            ..RichText::default()
         },
         RichText {
             runs: vec![TextRun {
                 text: "[literal](\\加粗)".into(),
                 marks: vec![],
+                ruby: None,
             }],
-            raw: None,
+            ..RichText::default()
         },
         RichText {
             runs: vec![
                 TextRun {
                     text: "[literal]".into(),
                     marks: vec![],
+                    ruby: None,
                 },
                 TextRun {
                     text: "(\\future)".into(),
                     marks: vec![],
+                    ruby: None,
                 },
             ],
-            raw: None,
+            ..RichText::default()
         },
     ] {
         assert!(export_legacy_text(&text).is_err());
@@ -434,23 +442,91 @@ fn large_project_roundtrips_fifteen_thousand_markers() {
 }
 
 #[test]
+fn labelplus_appends_one_plain_reading_per_ruby_group() {
+    let mut document = import_project(&fixture(), Format::Bf, "test".into())
+        .unwrap()
+        .document;
+    let snippet = concat!(
+        "前#ruby([#strong[漢]#emph[字]], [かんじ])",
+        "#ruby([#strike[猫]], [ねこ])#ruby([#emphasis-dot[子]], [ねこ])後",
+    );
+    document.images[0].markers[1].translation = RichText::from_snippet(snippet.into());
+    let labelplus = export_project(&document, Format::Labelplus).unwrap();
+    let expected = "前[漢](\\加粗)[字](\\斜体)（かんじ）[猫](\\划掉)（ねこ）[子](\\重点)（ねこ）後";
+    assert!(std::str::from_utf8(&labelplus)
+        .unwrap()
+        .contains(&format!("\r\n{expected}\r\n")));
+
+    let reimported = import_project(&labelplus, Format::Labelplus, "test".into()).unwrap();
+    assert!(reimported.warnings.is_empty());
+    let translation = &reimported.document.images[0].markers[1].translation;
+    for (run, (text, marks)) in translation.runs.iter().zip([
+        ("前", vec![]),
+        ("漢", vec![TextMark::Bold]),
+        ("字", vec![TextMark::Italic]),
+        ("（かんじ）", vec![]),
+        ("猫", vec![TextMark::Strike]),
+        ("（ねこ）", vec![]),
+        ("子", vec![TextMark::Emphasis]),
+        ("（ねこ）後", vec![]),
+    ]) {
+        assert_eq!(
+            (run.text.as_str(), &run.marks, &run.ruby),
+            (text, &marks, &None)
+        );
+    }
+    assert_eq!(translation.runs.len(), 8);
+
+    let bf = export_project(&document, Format::Bf).unwrap();
+    let reimported = import_project(&bf, Format::Bf, "test".into()).unwrap();
+    assert_eq!(
+        reimported.document.images[0].markers[1]
+            .translation
+            .snippet
+            .as_deref(),
+        Some(snippet)
+    );
+}
+
+#[test]
 fn lossy_export_errors_identify_the_affected_translation() {
     let mut document = import_project(&fixture(), Format::Bf, "test".into())
         .unwrap()
         .document;
-    document.images[0].markers[1].translation = RichText {
-        runs: vec![TextRun {
-            text: "bad]".into(),
-            marks: vec![TextMark::Bold],
-        }],
-        raw: None,
-    };
-    for format in [Format::Bf, Format::Labelplus] {
-        let error = export_project(&document, format).unwrap_err();
+    for snippet in [
+        "#strong[#text(\"bad]\")]",
+        r##"#ruby([漢字], [#text("[x](\\加粗)")])"##,
+        "#tcy[123]",
+    ] {
+        document.images[0].markers[1].translation = RichText::from_snippet(snippet.into());
+        let error = export_project(&document, Format::Labelplus).unwrap_err();
         assert_eq!(error.code, "unrepresentableText");
         assert_eq!(
             error.path.as_deref(),
             Some("images[0].markers[1].translation")
+        );
+    }
+}
+
+#[test]
+fn bf_preserves_complex_and_unfinished_typst_verbatim() {
+    for snippet in [
+        "// comment\r\n#let word = [漢字]\n#ruby(word, [かな])\t",
+        "#ruby([未完成",
+    ] {
+        let input = mutate("markers.json", |json| {
+            json[0][0]["text"] = Value::String(snippet.into())
+        });
+        let document = import_project(&input, Format::Bf, "test".into())
+            .unwrap()
+            .document;
+        let output = export_project(&document, Format::Bf).unwrap();
+        let document = import_project(&output, Format::Bf, "test".into())
+            .unwrap()
+            .document;
+        assert_eq!(
+            document.images[0].markers[0].translation.snippet.as_deref(),
+            Some(snippet)
         );
     }
 }

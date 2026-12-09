@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './settings-actions';
 import { addFirstCanvasPoint } from './canvas-actions';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -29,8 +30,7 @@ async function setup(page: Page, delay = 160) {
   await addFirstCanvasPoint(page);
   const editor = page.getByRole('textbox', { name: '翻译内容', exact: true });
   await expect(editor).toBeVisible();
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  const center = page.getByRole('dialog', { name: '插件管理', exact: true });
+  const center = await openSettings(page, '插件');
   await center
     .getByLabel('安装插件包', { exact: true })
     .setInputFiles(resolve('dist/plugins/example.edit-guard.bfplugin'));
@@ -202,8 +202,7 @@ test('a timed-out hook fails open, keeps the main provider running and can resum
   await expect(page.getByRole('button', { name: '翻译项 1', exact: true })).toContainText(
     '超时１２',
   );
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
-  const center = page.getByRole('dialog', { name: '插件管理', exact: true });
+  const center = await openSettings(page, '插件');
   const card = center.getByRole('article', { name: '编辑检查插件', exact: true });
   await expect(card.getByRole('alert')).toContainText('编辑检查已暂停');
   const config = card.getByLabel('编辑检查插件 规范化钩子延迟（毫秒，超过 250 模拟超时）', {
@@ -219,7 +218,7 @@ test('a timed-out hook fails open, keeps the main provider running and can resum
   await page.getByLabel('翻译插件', { exact: true }).selectOption('example.edit-guard/guard-echo');
   await page.getByRole('button', { name: '机器翻译', exact: true }).click();
   await expect(page.getByLabel('机器译文', { exact: true })).toHaveValue('主实例译文：still alive');
-  await page.getByRole('button', { name: '插件管理', exact: true }).click();
+  await openSettings(page, '插件');
   await card.getByRole('button', { name: '恢复编辑检查', exact: true }).click();
   await expect(card.getByText('编辑检查已就绪', { exact: true })).toBeVisible();
   await center.getByRole('button', { name: '关闭弹窗', exact: true }).click();

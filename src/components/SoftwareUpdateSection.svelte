@@ -21,7 +21,7 @@
   const sourceName = (source: string) => (source === 'gitee' ? 'Gitee' : 'GitHub');
 </script>
 
-<section class="software-update" aria-label="软件更新" id="software-update">
+<section class="software-update" aria-label="软件更新">
   <h3>软件更新</h3>
   <p class="update-version">当前版本 {$updater.currentVersion || APP_VERSION}</p>
   {#if !updater.desktop}

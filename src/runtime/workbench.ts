@@ -41,6 +41,7 @@ import {
   type PreparedSearchReplacement,
 } from './search';
 import type { SearchService } from './search-client';
+import { translationText } from './translation';
 
 export interface DispatchOptions {
   origin?: PluginMutationOrigin;
@@ -613,6 +614,9 @@ export class Workbench {
     await this.barrier();
     this.state.update((s) => ({ ...s, markerId, editorRestore: null, editorAutoFocus: true }));
   }
+  inspectTranslation(snippet: string) {
+    return this.transport.inspectTranslation!(snippet);
+  }
   async revealSearchMatch(match: SearchMatch, isCurrent: () => boolean = () => true) {
     await this.barrier();
     if (!isCurrent()) return false;
@@ -624,7 +628,7 @@ export class Workbench {
     const cache = marker?.bunnyCache;
     const text =
       match.field === 'translation'
-        ? marker?.translation.runs.map((run) => run.text).join('')
+        ? marker && translationText(marker.translation)
         : cache && typeof cache === 'object' && !Array.isArray(cache)
           ? cache[match.field]
           : undefined;
@@ -740,6 +744,7 @@ export class Workbench {
         anchor: isSelected ? selected.anchor : 1,
         head: isSelected ? selected.head : 1,
         storedMarks: isSelected ? selected.storedMarks : [],
+        ...(isSelected && selected.mode ? { mode: selected.mode } : {}),
         focusEditor,
       };
       return this.dispatch(
