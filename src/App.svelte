@@ -147,7 +147,6 @@
     open: '匹配项目图片',
     snapshots: '项目快照',
     settings: '设置',
-    export: '导出 LabelPlus',
     statistics: '项目统计',
   };
   let modal = $state<keyof typeof modalTitles | null>(null);
@@ -503,10 +502,7 @@
         recent = await platform.recentFiles();
         break;
       case 'app.exportLabelplus':
-        if (project) {
-          await workbench.barrier();
-          modal = 'export';
-        }
+        await workbench.save(true, 'labelplus');
         break;
       case 'app.exportBundle':
         await workbench.exportBundle();
@@ -1599,24 +1595,6 @@
             <dd>{statistics.totalCharacters}</dd>
           </div>
         </dl>
-      {:else if modal === 'export'}
-        <p class="modal-description">
-          矩形将按上边中点导出。Ruby
-          注音会以全角括号附在对应正文后，成为普通文本，例如「漫画（まんが）」。
-        </p>
-        <p class="muted text-sm">
-          导出不会改变项目的保存状态。遇到复杂 Typst 源码等无法转换的内容时，会提示对应页面与标记。
-        </p>
-        <div class="modal-footer">
-          <button class="secondary-button" onclick={() => (modal = null)}>取消</button><button
-            class="primary-button"
-            onclick={() =>
-              run(async () => {
-                modal = null;
-                await workbench.save(true, 'labelplus');
-              })}>导出 .txt</button
-          >
-        </div>
       {:else if modal === 'settings'}
         <SettingsTabs selected={settingsTab} onselect={selectSettingsTab}>
           {#snippet appearance()}
