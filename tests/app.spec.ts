@@ -615,6 +615,7 @@ test('legacy MD5-prefixed checksums match renamed images and reject same-name ch
     buffer: Buffer.from(bytes),
   });
   const dialog = page.getByRole('dialog', { name: '匹配项目图片' });
+  await expect(dialog.getByRole('button', { name: '哈希匹配', exact: true })).toHaveCount(0);
   const matching = dialog.getByRole('combobox', { name: '匹配 original.png' });
   await dialog
     .getByLabel('匹配图片', { exact: true })

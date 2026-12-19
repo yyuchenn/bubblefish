@@ -25,6 +25,7 @@ mod local_resources;
 pub mod panel_theme;
 mod plugin_commands;
 mod plugin_host;
+mod project_images;
 pub mod typst_renderer;
 mod updater;
 use plugin_commands::*;
@@ -381,24 +382,6 @@ async fn platform_read(
         return Err("File exceeds 128 MiB".into());
     }
     Ok(Response::new(fs::read(path).map_err(err)?))
-}
-#[tauri::command]
-fn platform_scan_images(
-    state: tauri::State<'_, HostState>,
-    project_path: String,
-) -> Result<Vec<String>, String> {
-    let project = authorized(&state, Path::new(&project_path))?;
-    let directory = project.parent().ok_or("Project has no parent directory")?;
-    let mut paths = Vec::new();
-    for entry in fs::read_dir(directory).map_err(err)? {
-        let entry = entry.map_err(err)?;
-        if entry.file_type().map_err(err)?.is_file() && image_path(&entry.path()) {
-            let path = authorize(&state, &entry.path())?;
-            paths.push(path.to_string_lossy().into_owned());
-        }
-    }
-    paths.sort();
-    Ok(paths)
 }
 #[tauri::command]
 fn platform_allow_image(
@@ -948,7 +931,7 @@ pub fn run() {
             typst_renderer::typst_render,
             platform_pick,
             platform_read,
-            platform_scan_images,
+            project_images::platform_match_project_images,
             platform_allow_image,
             platform_save,
             platform_recent,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetStore } from '../src/runtime/assets';
 import { ImageImportSession } from '../src/runtime/image-import-session';
+import { platform, type MatchedProjectImage } from '../src/runtime/platform';
 import type { CoreTransport } from '../src/runtime/transports';
 
 function deferred() {
@@ -40,6 +41,40 @@ afterEach(() => {
 });
 
 describe('user image import sessions', () => {
+  it('registers native matches using the host probe without reading the image again', async () => {
+    const { assets, session, probeImage, created } = setup();
+    const previousDesktop = platform.desktop;
+    platform.desktop = true;
+    try {
+      const candidate: MatchedProjectImage = {
+        name: 'renamed.png',
+        path: 'C:\\manga\\renamed.png',
+        pageIds: ['page'],
+        probe: { ...probe, checksum: '0123456789abcdef0123456789abcdef' },
+      };
+      const readFile = vi.spyOn(platform, 'readFile');
+      const imageUrl = vi.spyOn(platform, 'imageUrl').mockResolvedValue('asset://renamed.png');
+      const [image] = await session.import([candidate]);
+
+      expect(image).toMatchObject({
+        filename: candidate.name,
+        width: candidate.probe.width,
+        height: candidate.probe.height,
+        checksum: `md5:${candidate.probe.checksum}`,
+      });
+      expect(assets.get(image.assetId)).toMatchObject({
+        path: candidate.path,
+        url: 'asset://renamed.png',
+      });
+      expect(imageUrl).toHaveBeenCalledExactlyOnceWith(candidate.path);
+      expect(readFile).not.toHaveBeenCalled();
+      expect(probeImage).not.toHaveBeenCalled();
+      expect(created).not.toHaveBeenCalled();
+    } finally {
+      platform.desktop = previousDesktop;
+    }
+  });
+
   it('pins each image before yielding during a multi-image import and while matching waits', async () => {
     const { assets, session, probeImage, progress, revoked } = setup();
     const secondStarted = deferred(),

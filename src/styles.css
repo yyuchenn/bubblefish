@@ -1644,9 +1644,28 @@ body:has(.translation-drag-ghost, .image-drag-ghost) * {
 }
 .upload-zone.compact {
   min-height: 85px;
-  margin-bottom: 18px;
   flex-direction: row;
   gap: 13px;
+}
+.matching-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.matching-actions .upload-zone {
+  flex: 1;
+}
+.matching-actions button {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.matching-status {
+  margin: 0;
+  font-size: 11px;
+}
+.matching-status.has-feedback {
+  margin-bottom: 10px;
 }
 .new-file-list {
   max-height: 210px;
