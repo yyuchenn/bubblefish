@@ -9,7 +9,16 @@ import {
   readPreference,
   readThemePreference,
   writePreference,
+  type EditorPreferences,
 } from '../src/runtime/preferences';
+
+const editorDefaults: EditorPreferences = {
+  hoverPreview: true,
+  autoLocateMarker: false,
+  markerViewMode: 'classic',
+  markerPreviewBackground: '#ffffff',
+  markerPreviewAutoBackground: true,
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,7 +30,7 @@ it('starts with fresh Bubblefish preferences without migrating or deleting next 
     setItem: (key: string, value: string) => values.set(key, value),
   });
   expect(readPreference('editor')).toBeNull();
-  expect(readEditorPreferences()).toEqual({ hoverPreview: true, autoLocateMarker: false });
+  expect(readEditorPreferences()).toEqual(editorDefaults);
   writePreference('editor', '{}');
   expect(values.get('bubblefish.editor')).toBe('{}');
   expect(values.get('bubblefish-next.editor')).toBe(oldValue);
@@ -144,11 +153,11 @@ describe('editor preferences', () => {
     'uses editor defaults for missing or invalid stored values: %s',
     (stored) => {
       vi.stubGlobal('localStorage', { getItem: () => stored });
-      expect(readEditorPreferences()).toEqual({ hoverPreview: true, autoLocateMarker: false });
+      expect(readEditorPreferences()).toEqual(editorDefaults);
     },
   );
 
-  it('reads independent boolean choices and writes with the application namespace', () => {
+  it('adds marker display defaults without losing previous editor settings', () => {
     const values = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
@@ -156,9 +165,55 @@ describe('editor preferences', () => {
     });
     writePreference('editor', JSON.stringify({ hoverPreview: false, autoLocateMarker: true }));
     expect(values.has('bubblefish.editor')).toBe(true);
-    expect(readEditorPreferences()).toEqual({ hoverPreview: false, autoLocateMarker: true });
+    expect(readEditorPreferences()).toEqual({
+      ...editorDefaults,
+      hoverPreview: false,
+      autoLocateMarker: true,
+    });
     values.set('bubblefish.editor', '{"hoverPreview":false}');
-    expect(readEditorPreferences()).toEqual({ hoverPreview: false, autoLocateMarker: false });
+    expect(readEditorPreferences()).toEqual({ ...editorDefaults, hoverPreview: false });
+  });
+
+  it.each(['classic', 'preview', 'hidden'] as const)(
+    'restores %s mode and custom background settings',
+    (markerViewMode) => {
+      const stored = {
+        markerViewMode,
+        markerPreviewBackground: '#a8C5B9',
+        markerPreviewAutoBackground: false,
+      };
+      vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(stored) });
+      expect(readEditorPreferences()).toEqual({
+        ...editorDefaults,
+        ...stored,
+        markerPreviewBackground: '#a8c5b9',
+      });
+    },
+  );
+
+  it.each(['#abc', '#a8c5b900', 'red', 'not a color'])(
+    'rejects invalid or translucent background %s without losing valid settings',
+    (markerPreviewBackground) => {
+      vi.stubGlobal('localStorage', {
+        getItem: () => JSON.stringify({ markerViewMode: 'preview', markerPreviewBackground }),
+      });
+      expect(readEditorPreferences()).toEqual({ ...editorDefaults, markerViewMode: 'preview' });
+    },
+  );
+
+  it('uses independent defaults for invalid mode and automatic background values', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () =>
+        JSON.stringify({
+          markerViewMode: 'view',
+          markerPreviewBackground: '#a8c5b9',
+          markerPreviewAutoBackground: 'false',
+        }),
+    });
+    expect(readEditorPreferences()).toEqual({
+      ...editorDefaults,
+      markerPreviewBackground: '#a8c5b9',
+    });
   });
 
   it('keeps settings optional when storage is unavailable', () => {
@@ -170,7 +225,7 @@ describe('editor preferences', () => {
         throw new Error('blocked');
       },
     });
-    expect(readEditorPreferences()).toEqual({ hoverPreview: true, autoLocateMarker: false });
+    expect(readEditorPreferences()).toEqual(editorDefaults);
     expect(() => writePreference('editor', '{}')).not.toThrow();
   });
 });

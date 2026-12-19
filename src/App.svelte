@@ -1149,10 +1149,14 @@
         {#if image}
           <Canvas
             bind:this={canvas}
+            projectId={project?.id ?? ''}
             {image}
             {pendingGeometries}
             assets={workbench.assets}
             selectedId={$workbench.markerId}
+            markerViewMode={editorPreferences.markerViewMode}
+            markerPreviewBackground={editorPreferences.markerPreviewBackground}
+            markerPreviewAutoBackground={editorPreferences.markerPreviewAutoBackground}
             hoverPreview={editorPreferences.hoverPreview && !modal}
             {typstPreferences}
             language={project?.targetLanguage}
@@ -1161,7 +1165,7 @@
             onhover={(value) => (hovered = value)}
             onselect={(markerId) =>
               run(() => interruptAutoLocate(() => workbench.selectMarker(markerId)))}
-            onadd={(geometry) => run(() => workbench.addMarker(geometry))}
+            onadd={(geometry, markerId) => workbench.addMarker(geometry, markerId)}
             onchange={(markerId, geometry) =>
               workbench.commitGeometry(project!.id, image!.id, markerId, geometry)}
             onerror={(error) => workbench.notice(message(error))}
@@ -1232,9 +1236,10 @@
         )}
         width={rightWidth}
         {editorHeight}
+        markerViewMode={editorPreferences.markerViewMode}
         bind:hovered
         onselect={(markerId) => selectAndLocate(() => workbench.selectMarker(markerId))}
-        onlocate={(item) => canvas?.locate(item)}
+        onlocate={(item) => canvas?.locate(item, true)}
         onmarkeraction={markerAction}
         onaction={action}
         onresize={(event) => startResize(event, 'editor')}
@@ -1261,6 +1266,14 @@
     </span>
     <div class="status-right">
       {#if image}<span>{image.width} × {image.height}</span>
+        <label class="marker-view-mode">
+          <span>标记查看模式</span>
+          <select title="标记查看模式" bind:value={editorPreferences.markerViewMode}>
+            <option value="classic">经典</option>
+            <option value="preview">预览</option>
+            <option value="hidden">隐藏</option>
+          </select>
+        </label>
         <details
           class="zoom-menu"
           open={$popups?.id === 'zoom'}
@@ -1632,7 +1645,9 @@
                   bind:checked={editorPreferences.hoverPreview}
                 />
                 <span
-                  >悬浮气泡预览<small>鼠标悬浮图片标记时预览译文，方向跟随“横排”设置。</small></span
+                  >悬浮气泡预览<small
+                    >经典模式下，鼠标悬浮图片标记时预览译文，方向跟随“横排”设置。</small
+                  ></span
                 >
               </label>
               <label>
@@ -1645,6 +1660,25 @@
                   >切换标记时自动定位到标记<small
                     >使用 Tab 或翻译列表切换时居中定位；图片点选保持当前视图。</small
                   ></span
+                >
+              </label>
+              <label>
+                <input
+                  class="marker-preview-background"
+                  type="color"
+                  aria-label="预览默认背景色"
+                  bind:value={editorPreferences.markerPreviewBackground}
+                />
+                <span>预览默认背景色<small>用于点标记和无法识别背景色的矩形标记。</small></span>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="自动识别矩形背景色"
+                  bind:checked={editorPreferences.markerPreviewAutoBackground}
+                />
+                <span
+                  >自动识别矩形背景色<small>预览模式下，从图片中提取矩形区域的背景色。</small></span
                 >
               </label>
             </fieldset>
@@ -1688,3 +1722,33 @@
     {/key}
   </div>
 {/if}
+
+<style>
+  .marker-view-mode {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .marker-view-mode select {
+    padding: 1px 3px;
+  }
+  .marker-preview-background {
+    flex: none;
+    width: 28px;
+    height: 21px;
+    padding: 2px;
+  }
+  @media (max-width: 540px) {
+    .status-right {
+      gap: 5px;
+    }
+    .marker-view-mode span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+</style>

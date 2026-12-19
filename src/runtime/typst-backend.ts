@@ -142,6 +142,16 @@ export function renderTypst(request: TypstRenderRequest): Promise<TypstRenderRes
   });
 }
 
+export function renderQueuedTypst(
+  request: TypstRenderRequest,
+  signal: AbortSignal,
+): Promise<TypstRenderResult> {
+  return enqueue(() => {
+    signal.throwIfAborted();
+    return render(request);
+  });
+}
+
 export function previewTypstFont(
   resource: TypstResource,
   signal?: AbortSignal,

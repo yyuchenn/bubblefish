@@ -1,4 +1,5 @@
 export type Theme = 'ocean' | 'fruit' | 'dark';
+export type MarkerViewMode = 'classic' | 'preview' | 'hidden';
 
 export interface LayoutPreferences {
   leftOpen: boolean;
@@ -25,6 +26,9 @@ export function clampBottomHeight(height: number, viewportHeight: number) {
 export interface EditorPreferences {
   hoverPreview: boolean;
   autoLocateMarker: boolean;
+  markerViewMode: MarkerViewMode;
+  markerPreviewBackground: string;
+  markerPreviewAutoBackground: boolean;
 }
 export interface AssistancePreferences {
   ocr: string;
@@ -49,10 +53,16 @@ export function readThemePreference(): Theme | null {
   return value === 'ocean' || value === 'fruit' || value === 'dark' ? value : null;
 }
 export function readEditorPreferences(): EditorPreferences {
-  const defaults: EditorPreferences = { hoverPreview: true, autoLocateMarker: false };
+  const defaults: EditorPreferences = {
+    hoverPreview: true,
+    autoLocateMarker: false,
+    markerViewMode: 'classic',
+    markerPreviewBackground: '#ffffff',
+    markerPreviewAutoBackground: true,
+  };
   try {
     const value: unknown = JSON.parse(readPreference('editor') ?? '{}');
-    if (!value || typeof value !== 'object') return defaults;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return defaults;
     const saved = value as Partial<EditorPreferences>;
     return {
       hoverPreview:
@@ -61,6 +71,21 @@ export function readEditorPreferences(): EditorPreferences {
         typeof saved.autoLocateMarker === 'boolean'
           ? saved.autoLocateMarker
           : defaults.autoLocateMarker,
+      markerViewMode:
+        saved.markerViewMode === 'classic' ||
+        saved.markerViewMode === 'preview' ||
+        saved.markerViewMode === 'hidden'
+          ? saved.markerViewMode
+          : defaults.markerViewMode,
+      markerPreviewBackground:
+        typeof saved.markerPreviewBackground === 'string' &&
+        /^#[0-9a-f]{6}$/i.test(saved.markerPreviewBackground)
+          ? saved.markerPreviewBackground.toLowerCase()
+          : defaults.markerPreviewBackground,
+      markerPreviewAutoBackground:
+        typeof saved.markerPreviewAutoBackground === 'boolean'
+          ? saved.markerPreviewAutoBackground
+          : defaults.markerPreviewAutoBackground,
     };
   } catch {
     return defaults;
