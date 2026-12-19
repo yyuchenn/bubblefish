@@ -852,6 +852,50 @@ describe('Workbench project search replacement', () => {
   });
 });
 
+describe('Workbench marker creation', () => {
+  it('adds the supplied marker ID to the release image even if navigation finishes first', async () => {
+    const document = translationDocument();
+    const first = document.images[0];
+    const second = { ...first, id: 'second-image', markers: [] };
+    document.images.push(second);
+    const { workbench, dispatch, remote, acknowledge } = await setup(document);
+    await workbench.selectImage(first.id, 'selected');
+
+    const release = deferred<void>();
+    vi.spyOn(workbench, 'barrier').mockReturnValueOnce(release.promise);
+    const geometry = { type: 'point', x: 0.25, y: 0.4 } as const;
+    const creating = workbench.addMarker(geometry, 'creation-feedback');
+    await workbench.selectImage(second.id);
+    dispatch.mockImplementation(async (envelope) => {
+      const command = envelope.command;
+      if (command.type !== 'addMarker') throw new Error(`Unexpected command ${command.type}`);
+      return acknowledge(envelope, {
+        ...remote.current,
+        stateId: 'state-with-new-marker',
+        upsertImages: remote.current.upsertImages.map((image) =>
+          image.id === command.imageId
+            ? { ...image, markers: [...image.markers, command.marker] }
+            : image,
+        ),
+      });
+    });
+    release.resolve();
+    await creating;
+
+    expect(dispatch.mock.lastCall?.[0]).toMatchObject({
+      projectId: document.id,
+      command: {
+        type: 'addMarker',
+        imageId: first.id,
+        marker: { id: 'creation-feedback', geometry },
+      },
+      history: { before: { imageId: first.id, markerId: 'selected' } },
+    });
+    expect(workbench.active?.images[0].markers.at(-1)?.id).toBe('creation-feedback');
+    expect(workbench.value).toMatchObject({ imageId: second.id, markerId: null });
+  });
+});
+
 describe('Workbench external translation replacement', () => {
   it('does not move the current selection when a plugin undoes a background project', async () => {
     const { workbench, dispatch, remote, acknowledge } = await setup(translationDocument());

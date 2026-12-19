@@ -6,6 +6,7 @@
   import { Workbench, message } from '../runtime/workbench';
   import type { Marker, RichText } from '../generated/core';
   import { usePopups } from '../runtime/popups';
+  import type { MarkerViewMode } from '../runtime/preferences';
   import type { SearchHighlight } from '../runtime/search-highlight';
   import { translationText } from '../runtime/translation';
   let {
@@ -13,6 +14,7 @@
     intercepting = false,
     width,
     editorHeight,
+    markerViewMode,
     hovered = $bindable(null),
     onselect,
     onlocate,
@@ -26,6 +28,7 @@
     intercepting?: boolean;
     width: number;
     editorHeight: number;
+    markerViewMode: MarkerViewMode;
     hovered?: string | null;
     onselect: (id: string | null) => Promise<unknown>;
     onlocate: (marker: Marker) => void;
@@ -390,8 +393,13 @@
       </div>
     {:else}<div class="panel-empty translation-empty">
         <span class="empty-bubble">···</span>
-        <p>从第一句对白开始</p>
-        <small>在图片上点击或拖动<br />创建文字标记</small>
+        {#if image && markerViewMode === 'hidden'}
+          <p>此图片还没有标记</p>
+          <small>切换到经典或预览模式后，可在图片上创建标记。</small>
+        {:else}
+          <p>从第一句对白开始</p>
+          <small>在图片上点击或拖动<br />创建文字标记</small>
+        {/if}
       </div>{/each}
   </div>
   {#if marker && image}

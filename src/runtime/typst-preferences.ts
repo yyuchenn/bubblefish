@@ -1,6 +1,11 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { openDatabase } from './indexed-db';
-import { renderTypst, type TypstRenderRequest, type TypstRenderResult } from './typst-backend';
+import {
+  renderQueuedTypst,
+  renderTypst,
+  type TypstRenderRequest,
+  type TypstRenderResult,
+} from './typst-backend';
 
 type Resource = NonNullable<TypstRenderRequest['resources']>[number];
 
@@ -203,40 +208,64 @@ function context(preferences: TypstPreferences, language: string) {
   return value;
 }
 
-export function previewTypesetting(
+type PreviewRequest = Pick<
+  TypstRenderRequest,
+  'snippet' | 'vertical' | 'width' | 'height' | 'foreground'
+> & { language: string };
+
+export async function previewTypesetting(
   preferences: TypstPreferences,
-  request: Pick<TypstRenderRequest, 'snippet' | 'vertical' | 'width' | 'height' | 'foreground'> & {
-    language: string;
-  },
+  request: PreviewRequest,
+  signal?: AbortSignal,
 ): Promise<TypstRenderResult> {
+  signal?.throwIfAborted();
   const pkg = preferences.packages.find((item) => item.spec === preferences.packageSpec);
-  return Promise.resolve().then(async () => {
-    const resources = await context(preferences, request.language);
-    const key = JSON.stringify([resources.resourceRevision, request]);
-    const cached = previews.get(key);
-    if (cached) {
-      previews.delete(key);
-      previews.set(key, cached);
-      return cached;
+  const resources = await context(preferences, request.language);
+  signal?.throwIfAborted();
+  const key = JSON.stringify([resources.resourceRevision, request]);
+  const cached = previews.get(key);
+  if (cached) {
+    previews.delete(key);
+    previews.set(key, cached);
+    return cached;
+  }
+  const renderRequest = {
+    ...request,
+    language: typstLanguages.get(request.language) ?? request.language,
+    ...(pkg ? { package: { spec: pkg.spec, entrypoint: pkg.entrypoint } } : {}),
+    preamble: preferences.preamble,
+    ...resources,
+  };
+  const result = await (signal
+    ? renderQueuedTypst(renderRequest, signal)
+    : renderTypst(renderRequest));
+  if (result.svg && !previews.has(key)) {
+    previews.set(key, result);
+    previewSize += result.svg.length;
+    while (previews.size > 64 || previewSize > 8 * 1024 * 1024) {
+      const first = previews.keys().next().value!;
+      previewSize -= previews.get(first)!.svg.length;
+      previews.delete(first);
     }
-    const result = await renderTypst({
-      ...request,
-      language: typstLanguages.get(request.language) ?? request.language,
-      ...(pkg ? { package: { spec: pkg.spec, entrypoint: pkg.entrypoint } } : {}),
-      preamble: preferences.preamble,
-      ...resources,
-    });
-    if (result.svg && !previews.has(key)) {
-      previews.set(key, result);
-      previewSize += result.svg.length;
-      while (previews.size > 64 || previewSize > 8 * 1024 * 1024) {
-        const first = previews.keys().next().value!;
-        previewSize -= previews.get(first)!.svg.length;
-        previews.delete(first);
-      }
-    }
-    return result;
-  });
+  }
+  signal?.throwIfAborted();
+  return result;
+}
+
+let inlineTail = Promise.resolve();
+
+/** Submit one inline render at a time, so interactive previews can use the renderer between labels. */
+export function previewInlineTypesetting(
+  preferences: TypstPreferences,
+  request: PreviewRequest,
+  signal: AbortSignal,
+): Promise<TypstRenderResult> {
+  const result = inlineTail.then(() => previewTypesetting(preferences, request, signal));
+  inlineTail = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }
 
 export function typesettingForeground(color: string): string {

@@ -8,6 +8,33 @@ async function ready(page: Page) {
   });
 }
 
+test('changing preview background settings takes effect without applying a Typst profile', async ({
+  page,
+}) => {
+  await ready(page);
+  let dialog = await openSettings(page, '编辑');
+  let background = dialog.getByLabel('预览默认背景色');
+  let detectBackground = dialog.getByRole('checkbox', { name: '自动识别矩形背景色' });
+  await expect(background).toHaveValue('#ffffff');
+  await expect(detectBackground).toBeChecked();
+  await background.fill('#a8c5b9');
+  await detectBackground.uncheck();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bubblefish.editor') ?? '{}')))
+    .toMatchObject({
+      markerPreviewBackground: '#a8c5b9',
+      markerPreviewAutoBackground: false,
+    });
+
+  await page.reload();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-ready', 'true');
+  dialog = await openSettings(page, '编辑');
+  background = dialog.getByLabel('预览默认背景色');
+  detectBackground = dialog.getByRole('checkbox', { name: '自动识别矩形背景色' });
+  await expect(background).toHaveValue('#a8c5b9');
+  await expect(detectBackground).not.toBeChecked();
+});
+
 test('the settings tabs support keyboard navigation and preserve the unsubmitted Typst draft', async ({
   page,
 }) => {

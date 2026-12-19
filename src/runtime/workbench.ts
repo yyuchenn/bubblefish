@@ -710,21 +710,37 @@ export class Workbench {
     }
     return this.dispatch(captured, { label, before, after }, projectId, undefined, options);
   }
-  async addMarker(geometry: Marker['geometry']) {
+  async addMarker(geometry: Marker['geometry'], markerId: string = id()) {
+    const { activeId: projectId, imageId, markerId: selectedAtRelease } = this.value;
+    if (!projectId || !imageId) return;
     await this.barrier();
-    const image = this.image;
-    if (!image) return;
+    const current = this.value;
+    const before = this.context(
+      imageId,
+      current.activeId === projectId && current.imageId === imageId
+        ? current.markerId
+        : selectedAtRelease,
+    );
     const marker: Marker = {
-      id: id(),
+      id: markerId,
       geometry,
       translation: { runs: [] },
       style: { overlayText: false, horizontal: false },
     };
     await this.dispatch(
-      { type: 'addMarker', imageId: image.id, marker },
-      { label: '添加标记', before: this.context(), after: this.context(image.id, marker.id) },
+      { type: 'addMarker', imageId, marker },
+      { label: '添加标记', before, after: this.context(imageId, markerId) },
+      projectId,
     );
-    this.state.update((s) => ({ ...s, markerId: marker.id, editorAutoFocus: true }));
+    this.state.update((s) => {
+      if (s.activeId !== projectId || s.imageId !== imageId) return s;
+      const image = s.projects
+        .find((p) => p.id === projectId)
+        ?.images.find((i) => i.id === imageId);
+      return image?.markers.some((m) => m.id === markerId)
+        ? { ...s, markerId, editorAutoFocus: true }
+        : s;
+    });
   }
   async replaceTranslation(
     projectId: string,

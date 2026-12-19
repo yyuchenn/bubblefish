@@ -4,6 +4,11 @@ import {
   renderTypst,
   type TypstRenderRequest,
 } from '../src/runtime/typst-backend';
+import {
+  defaultTypstPreferences,
+  previewInlineTypesetting,
+  previewTypesetting,
+} from '../src/runtime/typst-preferences';
 import { renderInWorker } from '../src/runtime/typst-web';
 
 vi.mock('../src/runtime/typst-web', () => ({ renderInWorker: vi.fn() }));
@@ -65,4 +70,62 @@ test('an abandoned font preview skips the worker', async () => {
   cancellation.abort();
   await expect(pending).rejects.toHaveProperty('name', 'AbortError');
   expect(renderInWorker).not.toHaveBeenCalled();
+});
+
+test('inline translations render in order and leave room for the latest interactive preview', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(Uint8Array.of(1)));
+  const profile = { ...defaultTypstPreferences };
+  const request = (snippet: string) => ({
+    snippet,
+    vertical: false,
+    width: 100,
+    height: 100,
+    foreground: '#000',
+    language: 'simplifiedChinese',
+  });
+  let markFirstStarted!: () => void;
+  const firstStarted = new Promise<void>((resolve) => {
+    markFirstStarted = resolve;
+  });
+  let finishFirst!: () => void;
+  const firstFinished = new Promise<void>((resolve) => {
+    finishFirst = resolve;
+  });
+  const received: string[] = [];
+  vi.mocked(renderInWorker).mockImplementation(async (bytes) => {
+    const headerLength = new DataView(bytes.buffer).getUint32(0, true);
+    const { snippet } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerLength)));
+    received.push(snippet);
+    if (snippet === 'first') {
+      markFirstStarted();
+      await firstFinished;
+    }
+    return new TextEncoder().encode(
+      JSON.stringify({
+        status: 'rendered',
+        svg: '<svg/>',
+        width: 100,
+        height: 100,
+        truncated: false,
+        diagnostics: [],
+      }),
+    ).buffer;
+  });
+
+  const active = new AbortController();
+  const abandoned = new AbortController();
+  const first = previewInlineTypesetting(profile, request('first'), active.signal);
+  const skipped = previewInlineTypesetting(profile, request('skip'), abandoned.signal);
+  const second = previewInlineTypesetting(profile, request('second'), active.signal);
+  const duplicate = previewInlineTypesetting(profile, request('second'), active.signal);
+  await firstStarted;
+  abandoned.abort();
+  const skippedCheck = expect(skipped).rejects.toHaveProperty('name', 'AbortError');
+  const obsolete = previewTypesetting(profile, request('outdated'));
+  const hover = previewTypesetting(profile, request('hover'));
+  const obsoleteCheck = expect(obsolete).rejects.toHaveProperty('name', 'AbortError');
+  finishFirst();
+
+  await Promise.all([first, skippedCheck, second, duplicate, hover, obsoleteCheck]);
+  expect(received).toEqual(['first', 'hover', 'second']);
 });
