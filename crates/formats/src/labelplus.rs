@@ -190,7 +190,8 @@ pub(crate) fn import(bytes: &[u8], project_id: String) -> Result<ImportResult, C
             {
                 index += 1;
             }
-            let translation = richtext::parse_legacy_text(&lines[next..index].join("\n"));
+            let text = lines[next..index].join("\n");
+            let translation = richtext::parse_legacy_text(text.trim_end_matches('\n'));
             if translation.raw.is_some() {
                 warnings.push(format!("Page {}, marker {} contains ambiguous rich text; original text is preserved until edited.", page + 1, image.markers.len() + 1));
             }
