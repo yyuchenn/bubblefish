@@ -204,6 +204,8 @@ pub mod native;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::{Digest, Sha256};
+
     fn processor() -> Processor {
         let mut vocabulary: Vec<String> = (0..VOCAB_SIZE).map(|id| format!("token{id}")).collect();
         for (id, token) in ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"]
@@ -243,6 +245,29 @@ mod tests {
         let expected = (54.0f32 * (1.0f32 / 255.0) - 0.5) / 0.5;
         assert_eq!(actual.len(), 3 * 224 * 224);
         assert!(actual.iter().all(|value| *value == expected));
+    }
+    #[test]
+    fn smoke_image_preprocessing_matches_the_original_tensor() {
+        let reference: serde_json::Value =
+            serde_json::from_str(include_str!("../../preprocess-reference.json")).unwrap();
+        let fixture = include_bytes!("../../../../tests/fixtures/kha-white/japanese-smoke.png");
+        assert_eq!(
+            format!("{:x}", Sha256::digest(fixture)),
+            reference["fixtureSha256"].as_str().unwrap()
+        );
+        let pixels = processor().preprocess(fixture).unwrap();
+        let bytes: Vec<u8> = pixels
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        assert_eq!(
+            bytes.len() as u64,
+            reference["byteLength"].as_u64().unwrap()
+        );
+        assert_eq!(
+            format!("{:x}", Sha256::digest(bytes)),
+            reference["preprocessSha256"].as_str().unwrap()
+        );
     }
     #[test]
     fn rejects_empty_or_incompatible_model_inputs() {

@@ -8,6 +8,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { unzipSync } from 'fflate';
+import { defaultModelDirectory } from './model-paths.mjs';
+import preprocessReference from './preprocess-reference.json' with { type: 'json' };
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = resolve(directory, '../..'),
@@ -26,9 +28,7 @@ function option(name, fallback) {
 const target = execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/^host: (.+)$/m)?.[1];
 assert(target);
 const work = resolve(option('--output', join(root, '.cache/kha-numerics')));
-const modelDirectory = resolve(
-  option('--models', join(root, 'legacy/plugins/kha-white-ocr-plugin/onnx_model')),
-);
+const modelDirectory = resolve(option('--models', defaultModelDirectory));
 const packagePath = resolve(
   option('--package', join(root, 'dist/plugins', `kha-white-ocr-plugin-${target}.bfplugin`)),
 );
@@ -36,8 +36,14 @@ const cargoMode = args.includes('--offline') ? '--offline' : '--locked';
 await mkdir(work, { recursive: true });
 const pkg = unzipSync(new Uint8Array(await readFile(packagePath)));
 const model = JSON.parse(new TextDecoder().decode(pkg['model-manifest.json']));
+const fixture = pkg['japanese-smoke.png'];
+assert.equal(
+  createHash('sha256').update(fixture).digest('hex'),
+  preprocessReference.fixtureSha256,
+  'Package OCR image differs from the preprocessing reference fixture',
+);
 const fixturePath = join(work, 'japanese-smoke.png');
-await writeFile(fixturePath, pkg['japanese-smoke.png']);
+await writeFile(fixturePath, fixture);
 const libraryName = target.includes('apple')
   ? `libonnxruntime.${runtimeVersion}.dylib`
   : target.includes('windows')
@@ -90,46 +96,13 @@ run(probe, [modelDirectory, fixturePath, work, nativeLibrary]);
 const nativeReport = JSON.parse(await readFile(join(work, 'report.json'), 'utf8'));
 assert.equal(nativeReport.passed, true);
 
-// Compile the unmodified legacy ImageProcessor source separately. This avoids
-// proving parity by having both sides call the newly extracted implementation.
-const legacySourcePath = join(root, 'legacy/plugins/kha-white-ocr-plugin/src/lib.rs');
-const legacySource = await readFile(legacySourcePath, 'utf8');
-const start = legacySource.indexOf('struct ImageProcessor {'),
-  end = legacySource.indexOf('struct Tokenizer {', start);
-assert(start >= 0 && end > start, 'Cannot locate the original Rust ImageProcessor reference');
-const legacy = join(work, 'legacy-reference');
-await mkdir(join(legacy, 'src'), { recursive: true });
-await writeFile(
-  join(legacy, 'Cargo.toml'),
-  '[package]\nname="kha-legacy-preprocess"\nversion="0.1.0"\nedition="2021"\n[workspace]\n[dependencies]\nimage={version="=0.25.10",default-features=false,features=["png","jpeg"]}\nndarray="=0.16.1"\nserde={version="=1.0.229",features=["derive"]}\nserde_json="=1.0.151"\n',
-);
-await writeFile(
-  join(legacy, 'src/main.rs'),
-  `use image::DynamicImage;use ndarray::Array4;use serde::Deserialize;
-#[derive(Deserialize)]struct PreprocessorConfig{image_size:[u32;2],rescale_factor:f32,image_mean:[f32;3],image_std:[f32;3]}
-${legacySource.slice(start, end)}
-fn main()->Result<(),Box<dyn std::error::Error>>{let args:Vec<_>=std::env::args().skip(1).collect();let config:serde_json::Value=serde_json::from_slice(&std::fs::read(&args[0])?)?;let processor=ImageProcessor::new(serde_json::from_value(config["preprocessor"].clone())?);let image=image::load_from_memory(&std::fs::read(&args[1])?)?;let grayscale=image.to_luma8();let rgb_image=DynamicImage::ImageLuma8(grayscale).to_rgb8();let converted_image=DynamicImage::ImageRgb8(rgb_image);let pixels=processor.process(&converted_image)?;let (values,_)=pixels.into_raw_vec_and_offset();let data:Vec<u8>=values.iter().flat_map(|value|value.to_le_bytes()).collect();std::fs::write(&args[2],data)?;Ok(())}
-`,
-);
-const legacyOutput = join(work, 'legacy-preprocess.f32');
-run('cargo', [
-  'run',
-  ...(args.includes('--offline') ? ['--offline'] : []),
-  '--quiet',
-  '--manifest-path',
-  join(legacy, 'Cargo.toml'),
-  '--target-dir',
-  join(root, 'target'),
-  '--',
-  join(modelDirectory, 'config.json'),
-  fixturePath,
-  legacyOutput,
-]);
 const nativePixels = await readFile(join(work, 'preprocess.f32'));
+const preprocessSha256 = createHash('sha256').update(nativePixels).digest('hex');
+assert.equal(nativePixels.byteLength, preprocessReference.byteLength);
 assert.equal(
-  Buffer.compare(nativePixels, await readFile(legacyOutput)),
-  0,
-  'New native preprocessing differs from the original Rust implementation',
+  preprocessSha256,
+  preprocessReference.preprocessSha256,
+  'Native preprocessing differs from the frozen result of the original Rust implementation',
 );
 
 const generated = join(root, '.cache/kha-white-ocr/pkg');
@@ -139,7 +112,7 @@ const processor = new shared.KhaProcessor(
   await readFile(join(modelDirectory, 'config.json'), 'utf8'),
   await readFile(join(modelDirectory, 'vocab.txt'), 'utf8'),
 );
-const pixels = processor.preprocess(new Uint8Array(pkg['japanese-smoke.png']));
+const pixels = processor.preprocess(fixture);
 assert.equal(
   Buffer.compare(Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength), nativePixels),
   0,
@@ -249,9 +222,9 @@ try {
     runtimeVersion,
     numThreads: 1,
     models: approvedFiles,
-    legacySourceSha256: createHash('sha256').update(legacySource).digest('hex'),
+    legacySourceSha256: preprocessReference.sourceSha256,
     preprocessByteExact: true,
-    preprocessSha256: createHash('sha256').update(nativePixels).digest('hex'),
+    preprocessSha256,
     atol: 1e-4,
     rtol: 1e-3,
     comparisons,

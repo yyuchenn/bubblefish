@@ -1,5 +1,5 @@
 @import 'tailwindcss' source(none);
-/* The archived app and documentation must not contribute classes or reload editors. */
+/* Keep documentation outside Tailwind class detection. */
 @source './';
 
 :root {

@@ -1,9 +1,7 @@
 # Local build orchestration
 
-All commands run from the repository root for Bubblefish 0.4.1. The original
-0.3.0 workspace is archived under `legacy/` and is not part of these commands.
-`npm ci` installs the locked npm
-dependencies; Rust dependencies are pinned by the independent `Cargo.lock`.
+Run these commands from the repository root. `npm ci` installs the locked npm
+dependencies. Rust dependencies are pinned by `Cargo.lock`.
 Install stable Rust and the `wasm32-unknown-unknown` target before web development.
 
 - `node scripts/run.mjs dev:web` builds the worker's WASM module, then starts Vite. Rust source/manifest changes rebuild the worker and reload the page; failed builds keep the server alive for the next edit. Optional `--port`, `--host`, and `--open` are supported.
@@ -16,8 +14,8 @@ Install stable Rust and the `wasm32-unknown-unknown` target before web developme
 - `node scripts/run.mjs test:core` runs document/history and format regressions.
 - `node scripts/run.mjs test:host` runs native file grants, atomic saves, and image inspection tests.
 - `node scripts/run.mjs check:wasm` checks the actual stable Rust WASM target.
-- `npm run check:identity` checks npm, lockfile, Tauri and Cargo names/versions and
-  ensures the archived workspace is excluded. Release validation additionally uses
+- `npm run check:identity` checks names and versions across npm, Tauri, Cargo and
+  the lockfiles. Release validation additionally uses
   `node scripts/check-identity.mjs --tag v0.4.1`.
 - `npm run test:pipeline` runs signature, release asset, mirror and Git history tests
   with temporary test keys and local/mock remotes. It does not publish a release.

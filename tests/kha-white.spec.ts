@@ -1,22 +1,29 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from './settings-actions';
 import { canvasSheetBounds } from './canvas-actions';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { copyFile, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import modelManifest from '../plugins/kha-white-ocr/model-manifest.json' with { type: 'json' };
+import {
+  defaultModelDirectory,
+  defaultModelPackage,
+} from '../plugins/kha-white-ocr/model-paths.mjs';
 
 const plugin = resolve('dist/plugins/kha-white-ocr-plugin-web.bfplugin');
-const model = resolve('dist/models/kha-white-manga-ocr-fp32.bfmodel');
+const model = defaultModelPackage;
 const corrupted = resolve('.cache/kha-corrupt.bfmodel');
-const source = resolve('legacy/plugins/kha-white-ocr-plugin/onnx_model/encoder.onnx');
 const expected = '今日はいい天気ですね。';
 const tokenIds = [2, 2, 1109, 2719, 897, 854, 854, 1847, 3139, 889, 875, 895, 829, 3];
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 test.describe('real Kha White ONNX OCR', () => {
   test.skip(
-    !existsSync(source) && !existsSync(model),
+    !existsSync(model) &&
+      !modelManifest.files.every(({ path }) =>
+        statSync(resolve(defaultModelDirectory, path), { throwIfNoEntry: false })?.isFile(),
+      ),
     'Requires the verified local FP32 model files; no mock OCR is used.',
   );
   test.beforeAll(async () => {

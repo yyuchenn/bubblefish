@@ -26,14 +26,14 @@ export default defineConfig(({ mode }) => ({
       },
     },
   ],
-  // The archived app and generated plugin HTML belong to separate builds.
+  // Generated plugin HTML belongs to separate builds.
   optimizeDeps: { entries: ['index.html', 'tests/fixtures/header/index.html'] },
   define: { __DESKTOP__: JSON.stringify(mode === 'desktop') },
   server: {
     host: '127.0.0.1',
     port: 5174,
     strictPort: true,
-    watch: { ignored: ['**/legacy/**', '**/target/**', '**/.cache/**', '**/src-tauri/gen/**'] },
+    watch: { ignored: ['**/target/**', '**/.cache/**', '**/src-tauri/gen/**'] },
   },
   build: {
     target: 'es2022',

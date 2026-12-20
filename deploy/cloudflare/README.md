@@ -20,6 +20,6 @@ GitHub Actions 的 `deploy-cloudflare.yml` 先运行完整 `npm run verify`（�
 
 部署不发布 PR 评论。下载 CI 的 `bubblefish-web` artifact 也可交给普通静态站点托管。
 
-`_headers` 仅对 Vite 的哈希资源开启长期缓存，HTML 和 `/sw.js` 不缓存。`/sw.js` 用于退役原版 0.3.0 的 Workbox；新版没有新增 PWA。预览地址为 `https://<branch>.bubblefish.pages.dev`，正式地址为 `https://bubblefish.pages.dev`。
+`_headers` 仅对 Vite 的哈希资源开启长期缓存，HTML 和 `/sw.js` 不缓存。`/sw.js` 用于退役已注册的 Workbox Service Worker。预览地址为 `https://<branch>.bubblefish.pages.dev`，正式地址为 `https://bubblefish.pages.dev`。
 
-旧版构建和部署资料保存在 `legacy/`。桌面安装包与自动更新发布见 [自动更新说明](../updater/README.md)，继续使用既有签名密钥和更新源。
+桌面安装包与自动更新发布见 [自动更新说明](../updater/README.md)。

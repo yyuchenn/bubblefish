@@ -44,7 +44,7 @@ Workbench + MutationCoordinator + CommandQueue + AssetStore
 
 退出获准后才调用原生安装入口，并允许此次原生退出越过 `beforeunload`。原生先验缓存，再暂停并等待插件子进程退出；Windows updater 使用可回滚的退出钩子，启动安装器失败时保持 Tauri 资源和窗口可用。失败后恢复退出标志、工作区写入与插件；用户取消预检时保留已有插件实例和面板。普通退出不重启且不等待网络下载；主动安装重启使用相同的保存保护。
 
-发布顺序为最终安装器生成、可选 Windows 代码签名、Tauri 版本绑定签名、双平台校验、GitHub/Gitee 公开附件校验、最后推进更新清单。两个站点独立快进更新，版本不能回退；部分失败可重试，不强制覆盖历史。原版公钥和通用清单键保留，Windows 旧通道采用能迁移 MSI 的 NSIS 包。
+发布顺序为最终安装器生成、可选 Windows 代码签名、Tauri 版本绑定签名、双平台校验、GitHub/Gitee 公开附件校验、最后推进更新清单。两个站点按版本升序独立快进更新，部分失败可重试。Windows 通用清单键指向支持 MSI 迁移的 NSIS 包，当前 MSI 和 NSIS 安装各用专用清单键。
 
 ## 核心协议和历史
 
@@ -98,13 +98,15 @@ Escape 在适用时把焦点还给触发器；Tab、项目/图片切换、模态
 
 BF 1.0 保持 gzip/tar + JSON，标记 `text` 保存原始 Typst snippet。LabelPlus 保持自己的文本协议，转换可视编辑支持的行内样式，将 Ruby 注音作为全角括号内的普通文本附在对应正文后。复杂 Typst 源码等无法转换的内容会报告具体标记。内部稳定 ID 在边界转换为文件索引。bunny_cache 数据绑定标记对象，重排／删除／撤销后按当前索引重新导出。未知扩展导入时要求另存以保护来源文件。
 
-导入在解析及全部图片匹配完成后才加入工作区；缺图时留在匹配界面，不支持跳过缺图继续打开。重新关联由 assetId 映射到实际资源，校验值在边界统一去除可选 `md5:` 前缀并归一化大小写。AssetStore 持有浏览器 File/Blob URL 或桌面路径及缩略图；文档和历史只持有元数据。关闭项目或取消导入后释放无项目使用的资源，同时删图撤销所需的资源仍由该项目保留。
+项目在解析及全部图片匹配完成后加入工作区。桌面宿主按文档文件名直接查找项目同目录的图片，页面保存了校验值时同时核对 MD5。用户可对剩余带校验值的页面手动触发同目录哈希扫描。一次扫描只返回能匹配所请求页面的图片，多个候选由用户选择。校验时统一去除可选 `md5:` 前缀并归一化大小写。
+
+AssetStore 将 assetId 关联到浏览器 File/Blob URL 或桌面路径及缩略图。文档和历史持有图片元数据。关闭项目或取消导入后释放无项目使用的资源，同时删图撤销所需的资源仍由该项目保留。
 
 画布只显示当前原图。缩略图按可见区域请求，统一解码调度器最多并发两张原图；缩至 160px 后释放临时图片、画布缓冲与临时 Blob URL。永久原图 URL 在项目关闭时统一撤销。DOM 图片数量和 URL 生命周期有浏览器规模测试，解码器及浏览器进程的实际内存另需测量。
 
-桌面文件访问限于系统选择、系统打开或同目录扫描授权的路径。保存先写同目录临时文件、同步并替换目标。网页由用户选择文件、下载导出结果。桌面沿用正式标识 `com.yyuchenn.bubblefish`；新版插件只读取 `plugins/installed` 与 `plugins/resources`，不加载原版平铺的动态库。
+桌面文件访问限于系统选择、系统打开和同目录匹配授权的路径。同目录查找只为通过校验的候选授权。保存先写同目录临时文件、同步并替换目标。网页由用户选择文件、下载导出结果。桌面应用标识为 `com.yyuchenn.bubblefish`，插件安装和资源存储使用应用数据目录下的 `plugins/installed` 与 `plugins/resources`。
 
-偏好使用 `bubblefish.*` localStorage 键，插件与模型分别保存在 `bubblefish-plugins`、`bubblefish-local-resources` IndexedDB。0.4.0 不自动迁移或删除 next 原型存储。前端名称与宿主版本由共享应用标识模块提供，版本读取 npm 清单；`check:identity` 校验其与 Cargo、Tauri 和锁文件一致。
+偏好使用 `bubblefish.*` localStorage 键，浏览器插件与模型分别保存在 `bubblefish-plugins`、`bubblefish-local-resources` IndexedDB。前端名称与宿主版本由共享应用标识模块提供，版本读取 npm 清单。`check:identity` 校验 npm、Cargo、Tauri 和锁文件的一致性。
 
 自动快照在有修改且距上次快照满 30 秒，或历史深度增加 20 项时触发，存储在 `bubblefish` IndexedDB 中。快照同时保留完整的内部结构化文档和可导出的 BF 字节，不包含图片；总容量 50 MiB 按两者合计，写入前按时间清理最旧记录。
 
@@ -116,7 +118,7 @@ BF 导出失败时记录原因并保留内部文档恢复入口。恢复创建�
 
 ### 插件宿主与协议
 
-`PluginManager` 统一管理安装记录、启用状态、实例代次、异步调用、provider、命令、面板和任务。插件包是含 `plugin.json` 与资源文件的 ZIP；manifest 声明 API 版本、Web/各 Rust target 的原生入口、OCR/翻译 provider、命令、面板、配置及文档权限。JS 入口打成单个 ESM，WASM 和模型通过资源接口独立读取，避免将大权重编入应用文档核心。旧版动态库 ABI 不属于 0.4.0 的插件协议。
+`PluginManager` 统一管理安装记录、启用状态、实例代次、异步调用、provider、命令、面板和任务。插件包是包含 `plugin.json` 与资源文件的 ZIP。清单声明 API 版本、Web/各 Rust target 的原生入口、OCR/翻译 provider、命令、面板、配置及文档权限。JS 入口打成单个 ESM，WASM 和模型通过资源接口独立读取。
 
 用户命令通过独立的 `runUserCommand` 入口产生内存反馈记录，面板的原始 `executeCommand` 返回语义保持不变。所有命令按插件串行，任务 ID、实例身份和停用代次约束进度／摘要与完成回复。取消发送控制消息并停止采纳结果，RPC 继续持有真实响应边界；实际结束前不会释放队列。Rust 原生输入控制线程与 WASM 独立取消句柄使取消绕过普通业务队列，已发出的修改 ACK 继续排空。卡片状态和通知不进入项目文档或持久化配置。
 
@@ -154,6 +156,6 @@ Rust SDK 的 echo 示例返回图片字节数，并复用同一份 Rust handler 
 
 Playwright 使用独立的 `127.0.0.1:5184`，与交互开发的 5174 隔离；启动器只停止本次自行启动的服务。WASM 缓存区分构建模式，并校验 Rust 源码及 Cargo 输入；测试发现源码比产物新时先重新构建。网页开发监听 Rust 变化，Vite 也保留生成的 WASM 目录监听，重建成功后刷新以替换 Worker，避免沿用旧核心。
 
-本地检查、平台步骤和已验证范围见 `docs/ACCEPTANCE.md`。不得把网页测试结果写成桌面文件关联或真实输入法已通过，也不得把 Windows 构建成功视为 macOS/Linux 已验证。
+自动化命令和桌面实机步骤见 [验收清单](docs/ACCEPTANCE.md)。
 
-标题栏夹具单独挂载生产 `WorkspaceHeader` 和 PopupController，只提供可控的只读项目投影与窗口 props。锁定 Tauri 2.12.5 的原版 drag 脚本仅在测试中替换 OS 模板并记录 IPC；这验证浏览器布局、交互区域及回调分派，不等同原生窗口或系统菜单的实机验收。
+标题栏夹具单独挂载生产 `WorkspaceHeader` 和 PopupController，提供可控的只读项目投影与窗口 props。测试使用与 Cargo.lock 一致的 Tauri 2.12.6 拖动脚本，替换 OS 模板并记录 IPC，覆盖浏览器布局、交互区域及回调分派。原生窗口和系统菜单在各平台实机验收。

@@ -3,10 +3,8 @@ name: Build Bubblefish desktop
 on:
   push:
     branches: [main, 'preview_*']
-    paths-ignore: ['legacy/**']
   pull_request:
     branches: [main]
-    paths-ignore: ['legacy/**']
   release:
     types: [published]
   workflow_dispatch:

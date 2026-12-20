@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -99,8 +99,6 @@ export function validateIdentity({ manifest, lock, tauri, cargo, plugin, directo
   const members = new Set(cargo.workspace_members);
   for (const entry of cargo.packages) {
     if (!members.has(entry.id)) continue;
-    const path = relative(directory, entry.manifest_path).replaceAll('\\', '/');
-    assert.ok(!path.startsWith('legacy/'), 'Legacy crates must remain in their own workspace');
     assert.ok(!entry.name.includes('next'), `Obsolete Cargo package name: ${entry.name}`);
   }
   const ocr = packages.get(resolve(directory, 'plugins/kha-white-ocr/rust/Cargo.toml'));

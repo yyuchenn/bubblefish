@@ -15,9 +15,7 @@ npm run plugin:kha-white:build -- --web-only
 npm run plugin:kha-white:models
 ```
 
-生成 `dist/plugins/kha-white-ocr-plugin-web.bfplugin` 和 `dist/models/kha-white-manga-ocr-fp32.bfmodel`。后者约 440 MiB，读取并校验原版已经转换好的 `legacy/plugins/kha-white-ocr-plugin/onnx_model/` 四个文件，不重新转换或量化。自定义模型目录：
-
-没有现成模型文件时，先按照[原版转换说明](../../legacy/plugins/kha-white-ocr-plugin/snippet/README.md)准备。构建插件本身不会下载或重转模型。
+生成 `dist/plugins/kha-white-ocr-plugin-web.bfplugin` 和 `dist/models/kha-white-manga-ocr-fp32.bfmodel`。模型包约 440 MiB，默认从 Git 忽略的 `.cache/kha-white-ocr/onnx_model/` 读取 `encoder.onnx`、`decoder.onnx`、`config.json`、`vocab.txt` 并校验每个文件的大小与 SHA-256。已有这四个文件时，可以放入默认目录，也可以指定原有位置。
 
 ```sh
 npm run plugin:kha-white:models -- --model-dir /path/to/verified/onnx_model
@@ -30,9 +28,22 @@ npm run plugin:kha-white:models -- --model-dir /path/to/verified/onnx_model
 
 模型保存在当前应用或站点的插件资源存储中。刷新后可以继续使用，清除模型和卸载插件会删除相应资源；不会写进 BF、项目历史或自动快照。浏览器存储配额不足时导入失败，需要释放空间后重试。离线指模型和运行库不需要联网；应用本身未增加 PWA，仍需能打开应用静态资源。
 
-模型管理面板在网页和桌面跟随软件当前主题，同步文字、背景、字体和基础控件。宿主通过独立主题通道更新样式，不重载 iframe；切换主题时，文件选择、进度和正在进行的模型导入保持连续。初始化超过 5 秒时可点击“重试加载”。此主题修复仅需更新应用，已安装的旧插件也会生效，**无需卸载插件或重新导入模型**；主题不写入模型资源、插件配置、项目或历史。开发约定见 [面板主题变量](../../docs/PLUGINS.md#主题与基础样式)。
+模型管理面板在网页和桌面跟随软件当前主题。切换主题时，文件选择、进度和正在进行的模型导入保持连续。初始化超过 5 秒时可点击“重试加载”。开发约定见 [面板主题变量](../../docs/PLUGINS.md#主题与基础样式)。
 
-本插件尚未发布，版本保持 `0.1.0`，已接入宿主命令任务：在插件管理点击状态、自检或释放会话后，卡片显示运行阶段、结果摘要和可展开的完整返回数据。自检可在加载、编码及逐 token 生成步骤之间协作取消；取消后等待插件确认结束，再允许下一条命令。查询状态会说明模型是否导入、实际后端和会话是否就绪；自检仅在识别出内置准确文字后报告通过。面板内部的状态刷新仍在面板内反馈，不额外产生卡片提示。替换已安装的开发包需先卸载并重装；卸载前保留配置和模型包，重装后重新导入，模型包无需重新转换或生成。
+在插件管理中查询状态、运行自检或释放会话时，卡片显示运行阶段、结果摘要和可展开的完整返回数据。状态包含模型导入情况、实际后端和会话状态。自检以识别出内置样例的准确文字为通过条件，可在加载、编码及逐 token 生成步骤之间取消。插件确认取消后即可运行下一条命令。替换已安装的开发包时，先保留配置和模型包，再卸载、安装并重新导入模型包。
+
+## 准备模型文件
+
+缺少已转换文件时，可从仓库根目录显式运行转换工具。需要 Python 3.12，并为固定依赖和模型准备本地空间。下面是 macOS 和 Linux 的命令，Windows 可使用 `py -3.12` 创建环境，并以 `.cache\kha-white-ocr\conversion\venv\Scripts\python.exe` 运行后续 Python 命令。
+
+```sh
+python3.12 -m venv .cache/kha-white-ocr/conversion/venv
+.cache/kha-white-ocr/conversion/venv/bin/python -m pip install -r plugins/kha-white-ocr/conversion/requirements.txt
+.cache/kha-white-ocr/conversion/venv/bin/python plugins/kha-white-ocr/conversion/convert_to_onnx.py
+npm run plugin:kha-white:models
+```
+
+转换工具默认从 Hugging Face 下载固定版本的官方 checkpoint 到 `.cache/kha-white-ocr/conversion/source/`。也可以传入 `--model /path/to/checkpoint` 使用已有的本地 checkpoint。转换在 CPU 上运行，校验输入权重和 ONNX 输出，全部文件通过当前模型清单校验后才移入输出目录。可用 `--output` 指定空闲目录。常规插件构建和模型打包直接使用本地文件。
 
 ## macOS ARM64 原生包
 
@@ -46,7 +57,7 @@ npm run plugin:kha-white:build -- --target aarch64-apple-darwin
 npm run plugin:kha-white:smoke
 ```
 
-也可用 `--ort-runtime /path/to/libonnxruntime.1.31.1.dylib` 或 `BUBBLEFISH_ORT_RUNTIME` 显式指定同版运行库。NuGet 内的 `libonnxruntime.dylib` 在提取时保存为 `libonnxruntime.1.31.1.dylib`；构建不再自动使用旧转换环境中的 Python 运行库。Rust 绑定保持锁定的 `ort 2.0.0-rc.10`，通过 ONNX Runtime 向后兼容的 C API22 加载新版运行库，不启用 GPU。
+也可用 `--ort-runtime /path/to/libonnxruntime.1.31.1.dylib` 或 `BUBBLEFISH_ORT_RUNTIME` 显式指定同版运行库。NuGet 内的 `libonnxruntime.dylib` 在提取时保存为 `libonnxruntime.1.31.1.dylib`。Rust 绑定 `ort 2.0.0-rc.10` 通过 ONNX Runtime 向后兼容的 C API 22 加载 CPU 运行库。
 
 生成 `dist/plugins/kha-white-ocr-plugin-aarch64-apple-darwin.bfplugin`。包内同时保留 Web 后端。原生程序根据自身安装位置定位运行库，不依赖 `ORT_DYLIB_PATH` 或开发目录。第一次识别读取本地模型并创建两份 Session；后续复用，释放会话后再按需加载。
 
@@ -64,9 +75,9 @@ node plugins/kha-white-ocr/fetch-runtime.mjs --target x86_64-pc-windows-msvc
 npm run plugin:kha-white:build -- --target x86_64-pc-windows-msvc
 ```
 
-生成对应 `kha-white-ocr-plugin-x86_64-pc-windows-msvc.bfplugin`。也可显式传入 `--ort-runtime C:\onnxruntime-1.31.1\lib\onnxruntime.dll`，其同目录必须包含 `onnxruntime_providers_shared.dll`；构建会一并打包同目录所有 DLL。构建不需要模型，因为权重通过独立 `.bfmodel` 导入。CI 会在 Windows 上检查构建、打包和真实运行库初始化／退出，但不下载完整模型；这些检查不能替代 Windows 实机的完整 OCR 推理验收。macOS Intel、Linux 原生包不在本轮交付范围，没有匹配 native 入口的桌面仍可使用 Web 后端。
+生成对应 `kha-white-ocr-plugin-x86_64-pc-windows-msvc.bfplugin`。也可显式传入 `--ort-runtime C:\onnxruntime-1.31.1\lib\onnxruntime.dll`，其同目录必须包含 `onnxruntime_providers_shared.dll`。构建会一并打包同目录所有 DLL，权重通过独立 `.bfmodel` 导入。CI 在 Windows 上检查构建、打包和运行库初始化与退出。完整的 Windows OCR 推理可通过安装模型后运行原生自检验证。使用其他桌面架构时可安装 Web 后端包。
 
-已在当前主机通过 `cargo check --target x86_64-pc-windows-msvc --features native -p bubblefish-kha-white-ocr --bin kha-white-ocr` 交叉检查 Windows 专用源码；它不能替代 Windows 上的链接和推理验收。
+检查 Windows x64 专用源码可运行 `cargo check --locked --target x86_64-pc-windows-msvc --features native -p bubblefish-kha-white-ocr --bin kha-white-ocr`。
 
 ## 算法与模型契约
 
@@ -89,6 +100,8 @@ node plugins/kha-white-ocr/verify-numerics.mjs
 npx playwright test tests/local-resources.spec.ts tests/kha-white.spec.ts
 ```
 
-`runtime-check` 接受解压后插件的根目录，不需要模型，使用与插件相同的运行库定位和初始化／退出逻辑。Windows 将示例路径中的 target 替换为 `x86_64-pc-windows-msvc`。真实 OCR 浏览器用例需要本地已验证模型或生成后的模型包；缺失时明确跳过，不用 mock 或 echo 冒充成功。测试实际安装 `.bfplugin`、取消和重新导入完整模型、原文写回／保存／撤销、取消／过期结果、刷新后的模型持久化和断网识别。数值检查使用相同 Rust tensor 比较 native ORT 与同版 ORT Web WASM 的 encoder 和多种 decoder 序列长度，证据输出到忽略的 `.cache/`。
+`runtime-check` 接受解压后插件的根目录，不需要模型，使用与插件相同的运行库定位和初始化／退出逻辑。Windows 将示例路径中的 target 替换为 `x86_64-pc-windows-msvc`。真实 OCR 浏览器用例优先安装已生成的 `.bfmodel`，也可从默认目录的四个模型文件打包。两类输入都缺失时明确跳过。原生自检和数值校验默认使用相同的本地模型目录，也接受 `--models`。
+
+数值检查对比 native ORT 与同版 ORT Web WASM 的 encoder 和多种 decoder 序列长度，证据输出到忽略的 `.cache/`。`preprocess-reference.json` 固定记录原版 Rust 预处理器为日文样例生成的 602,112 字节 FP32 tensor 的哈希。普通 Rust 单测即可核对该基准。完整数值校验也核对 native tensor，并逐字节比较 WASM 的结果。
 
 模型、运行库、生成 WASM 和构建产物不提交到 Git；模型包携带完整模型来源与 Apache-2.0 许可证，插件包携带 ONNX Runtime MIT 许可证及归属说明。

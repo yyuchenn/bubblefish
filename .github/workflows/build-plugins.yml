@@ -3,10 +3,8 @@ name: Build Bubblefish plugins
 on:
   push:
     branches: [main]
-    paths-ignore: ['legacy/**']
   pull_request:
     branches: [main]
-    paths-ignore: ['legacy/**']
   release:
     types: [published]
   workflow_dispatch:
