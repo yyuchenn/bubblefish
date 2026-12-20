@@ -1,27 +1,27 @@
 {
-  "version": "0.4.0",
-  "notes": "更新日志：\r\n\r\n1. 重构（主要是vibe）的全新版本！\r\n2. 改进了UI布局和体验\r\n3. 新特性：鼠标悬浮标记时显示翻译文本的预览\r\n4. 新特性：默认跟随系统的light/dark模式\r\n5. 改进了插件SDK，网页版也支持了插件的使用\r\n",
-  "pub_date": "2026-11-21T04:18:51.000Z",
+  "version": "0.4.1",
+  "notes": "更新日志：\r\n\r\n1.  新特性：在打开项目后拥有三种标记查看模式：“经典”“预览”和“隐藏”。在预览模式下，译文会以简单的方式自动填充显示在图片上，方便在嵌字前进行粗略的通读审阅。在隐藏模式下，标记会完全隐藏，方便检查原图。\r\n2. 将译文的预览渲染从浏览器内部改为typst引擎。让体验更加一致和贴近漫画风格。同时修改了`.bf`文件的协议，让译文字段使用typst源码存储而不是自制的格式。*注意：本次修改迭代的不完全兼容，副作用是旧版的bf文件里译文的换行会被新版软件加载替换为空格，而新版的bf文件在旧版软件里译文会被解读为typst源码。*\r\n3. 修复了labelplus文件加载时因为标记尾部的换行而导致的体验不一致性。\r\n4. 删除了导出labelplus格式时需要重复确认的操作流程。\r\n5. 优化了桌面端在打开项目时自动加载同目录内图片的逻辑，在大型目录内的打开速度显著提升。\r\n6. 清理了历史遗留的代码和文档。",
+  "pub_date": "2026-12-20T10:43:44.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZHgwM0dLWDVGdTNwdUc0Qzhmdmt2TUZsdm04aFFiMGNVMzd5QWh4UC82eXMrTE9uZWVMMVlHTGJUbWJ6OU0zR0ZqdEltelZEMVZjWk53aDgrL3NhaVFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjM2OTQzCWZpbGU6QnViYmxlZmlzaF8wLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjAKSEUvN0laUjFhbFRPaFN1N28rR2svNlZMNGZudDlyN0d0cnA3RmczUFJ5c01FVWs4TDNUVXZkTkNPOVVZZ2FaWk9KV0IyRmZUaVRTRzl5ckVOSXpyRGc9PQo=",
-      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.0/Bubblefish_0.4.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDMvazBlaHR6U2ZVOTN1NnNQb3ozQys0c1ZnM0NydWxRbU4zSEQ5ZkJSS2Q2d1BieVZpWkNLa0pOeWJhbis4SFA4UDBBVUhDODc4aVBwdWNEOFFvbUFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzY0OTMxCWZpbGU6QnViYmxlZmlzaF8wLjQuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjEKek55bndCMVlpY0xFdTBsaVhrSU1nT3JSMlFlbGM3TXMwUHZTS1ZCS1ZtcUlodXI1dkJ0MVduZjQzVmNKZ2pnRjdxOGJKUWFZWlJiekd1Z1dnOTBlQ3c9PQo=",
+      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.1/Bubblefish_0.4.1_x64-setup.exe"
     },
     "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDhTd3dvWE9ScUNUOTNWSloxbHBFVkVCWnpqWVZVWDM2Vm5ZZTZra2dZbS9NcXpQUXBxRXptbXRiUGZQSUY5OWE2ZERPVnE2UTVSMW96WEJ2YVA1K3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjM2OTQzCWZpbGU6QnViYmxlZmlzaF8wLjQuMF94NjRfZW4tVVMubXNpCXZlcnNpb246MC40LjAKTG51S2UzQkJMbzNXZmZMOTlKajNSRmwvdG9WdFloMGw2VC9zbndPTnhUWldMM0tKcG02c0xtWnZBaDlNWjBWTitVSXgzQ083RndZQVJiRlVqVkZQRHc9PQo=",
-      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.0/Bubblefish_0.4.0_x64_en-US.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDYrak12MTFuV2FCM2J2VVBoZVIxK2tOa0duTDZtNEcxZHNJQkgwa0xVOWl3cUlTRnR3UCtjWk56OHJwdVVsZTU2SUhxbnRFYm4yNTRoR01MamoyZndRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzY0OTMxCWZpbGU6QnViYmxlZmlzaF8wLjQuMV94NjRfZW4tVVMubXNpCXZlcnNpb246MC40LjEKMlNwNzRTUGQxd3ExOHBTbWp2TE9GZk90UVlKbWdLQmwvdlI0Rm5heTJIMDNGamdMRmZ6STdlTFNmSjYrY2JkYm9LVkZ3UlY4L3BOZnhnVGNXTGNtQmc9PQo=",
+      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.1/Bubblefish_0.4.1_x64_en-US.msi"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZHgwM0dLWDVGdTNwdUc0Qzhmdmt2TUZsdm04aFFiMGNVMzd5QWh4UC82eXMrTE9uZWVMMVlHTGJUbWJ6OU0zR0ZqdEltelZEMVZjWk53aDgrL3NhaVFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjM2OTQzCWZpbGU6QnViYmxlZmlzaF8wLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjAKSEUvN0laUjFhbFRPaFN1N28rR2svNlZMNGZudDlyN0d0cnA3RmczUFJ5c01FVWs4TDNUVXZkTkNPOVVZZ2FaWk9KV0IyRmZUaVRTRzl5ckVOSXpyRGc9PQo=",
-      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.0/Bubblefish_0.4.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDMvazBlaHR6U2ZVOTN1NnNQb3ozQys0c1ZnM0NydWxRbU4zSEQ5ZkJSS2Q2d1BieVZpWkNLa0pOeWJhbis4SFA4UDBBVUhDODc4aVBwdWNEOFFvbUFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzY0OTMxCWZpbGU6QnViYmxlZmlzaF8wLjQuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjEKek55bndCMVlpY0xFdTBsaVhrSU1nT3JSMlFlbGM3TXMwUHZTS1ZCS1ZtcUlodXI1dkJ0MVduZjQzVmNKZ2pnRjdxOGJKUWFZWlJiekd1Z1dnOTBlQ3c9PQo=",
+      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.1/Bubblefish_0.4.1_x64-setup.exe"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZHdHWTFZL3NabWp3VVN5MWRtZHlqMjFrOS93aEJEVFpncjE4WVFsQ0l0ZFc4WWlZSlBKUXlnM3dqQUs2S21iQjIwdGMwUU9UMUh4MlFLU0NCSUxvbmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjM2NTU2CWZpbGU6QnViYmxlZmlzaF8wLjQuMF9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjQuMApnWktOUWVRc1hYNkxrRWl0ZzB4OGxJNFYvQ0VmR2hBeWN4MFRQVmZjbVA4cDd6ZnNtaU83bEt0cmwwK2RXYXZXVXlOUEc5VFNleXZEU1JwWFdPdEdDdz09Cg==",
-      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.0/Bubblefish_0.4.0_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDllZE55ODZtSkpQcDBuaGdodW5Xa0Jsc3ZhYnNUZHhleU16dlhoamc3WjdEYVJXaHJXdUt6Z0ttMFZWRDROQ1RiMHhuOUpYL3pRZ2dxanhoN1JIeXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzY0MTY1CWZpbGU6QnViYmxlZmlzaF8wLjQuMV9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjQuMQp5K3JrTXlTdWh2OXhIdEExam5qbmNzNmZaUWhFTkhPL0RLWGUzNUNZSkEyM3ZvTHBKMElFWlNqUkRRUnB1anJnT2U4RDhHaUlEV21ZVElpaVQyMEdDQT09Cg==",
+      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.1/Bubblefish_0.4.1_aarch64.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZHdHWTFZL3NabWp3VVN5MWRtZHlqMjFrOS93aEJEVFpncjE4WVFsQ0l0ZFc4WWlZSlBKUXlnM3dqQUs2S21iQjIwdGMwUU9UMUh4MlFLU0NCSUxvbmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjM2NTU2CWZpbGU6QnViYmxlZmlzaF8wLjQuMF9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjQuMApnWktOUWVRc1hYNkxrRWl0ZzB4OGxJNFYvQ0VmR2hBeWN4MFRQVmZjbVA4cDd6ZnNtaU83bEt0cmwwK2RXYXZXVXlOUEc5VFNleXZEU1JwWFdPdEdDdz09Cg==",
-      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.0/Bubblefish_0.4.0_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamdKOWVOS1YvZDllZE55ODZtSkpQcDBuaGdodW5Xa0Jsc3ZhYnNUZHhleU16dlhoamc3WjdEYVJXaHJXdUt6Z0ttMFZWRDROQ1RiMHhuOUpYL3pRZ2dxanhoN1JIeXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzY0MTY1CWZpbGU6QnViYmxlZmlzaF8wLjQuMV9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjQuMQp5K3JrTXlTdWh2OXhIdEExam5qbmNzNmZaUWhFTkhPL0RLWGUzNUNZSkEyM3ZvTHBKMElFWlNqUkRRUnB1anJnT2U4RDhHaUlEV21ZVElpaVQyMEdDQT09Cg==",
+      "url": "https://github.com/yyuchenn/bubblefish/releases/download/v0.4.1/Bubblefish_0.4.1_aarch64.app.tar.gz"
     }
   }
 }
