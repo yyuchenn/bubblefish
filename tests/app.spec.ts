@@ -615,6 +615,7 @@ test('legacy MD5-prefixed checksums match renamed images and reject same-name ch
     buffer: Buffer.from(bytes),
   });
   const dialog = page.getByRole('dialog', { name: '匹配项目图片' });
+  await expect(dialog.getByRole('button', { name: '哈希匹配', exact: true })).toHaveCount(0);
   const matching = dialog.getByRole('combobox', { name: '匹配 original.png' });
   await dialog
     .getByLabel('匹配图片', { exact: true })
@@ -660,11 +661,8 @@ test('LabelPlus export writes Ruby readings as parenthetical text and BF retains
     .locator('.menu-bar summary')
     .filter({ hasText: /^文件$/ })
     .click();
-  await header.getByRole('button', { name: '导出 LabelPlus…', exact: true }).click();
-  const exportDialog = page.getByRole('dialog', { name: '导出 LabelPlus', exact: true });
-  await expect(exportDialog).toContainText('漫画（まんが）');
   const labelplusDownload = page.waitForEvent('download');
-  await exportDialog.getByRole('button', { name: '导出 .txt', exact: true }).click();
+  await header.getByRole('button', { name: '导出 LabelPlus…', exact: true }).click();
   const labelplus = await labelplusDownload;
   expect(labelplus.suggestedFilename()).toBe('注音导出_labelplus.txt');
   const text = await readFile((await labelplus.path())!, 'utf8');
@@ -714,10 +712,6 @@ test('a formatted bracket survives BF snapshots and reports a located LabelPlus 
     .filter({ hasText: /^文件$/ })
     .click();
   await header.getByRole('button', { name: '导出 LabelPlus…', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: '导出 LabelPlus' })
-    .getByRole('button', { name: '导出 .txt' })
-    .click();
   await expect(page.getByRole('status')).toContainText("formatted ']' character");
   await expect(page.getByRole('status')).toContainText('images[0].markers[0].translation');
   expect(downloads).toBe(0);

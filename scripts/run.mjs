@@ -173,7 +173,7 @@ async function webDevelopment() {
       ...(port ? { port } : {}),
       ...(host !== undefined ? { host } : {}),
       ...(extra.includes('--open') ? { open: true } : {}),
-      watch: { ignored: ['**/target/**', '**/.cache/**', '**/src-tauri/gen/**', '**/legacy/**'] },
+      watch: { ignored: ['**/target/**', '**/.cache/**', '**/src-tauri/gen/**'] },
     },
   });
   await server.listen();

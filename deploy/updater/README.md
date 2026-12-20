@@ -1,15 +1,15 @@
 # Bubblefish 自动更新发布
 
-正式更新源保持不变：
+正式更新清单由 GitHub 和 Gitee 提供。
 
 - GitHub：`https://raw.githubusercontent.com/yyuchenn/bubblefish/updater/latest.json`
 - Gitee：`https://gitee.com/yyuchenn/bubblefish/raw/updater/latest.json`
 
-公钥以 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey` 为准，沿用 0.3.0 的公钥。不重新生成密钥。沿用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`GITEE_TOKEN`，以及自动提供的 `GITHUB_TOKEN`。Windows 系统代码签名继续使用可选的 `WINDOWS_CERTIFICATE` 和 `WINDOWS_CERTIFICATE_PASSWORD`；它与更新签名独立。Gitee Token 需对 `yyuchenn/bubblefish` 仓库具有代码和发行版附件写权限。
+发布使用与 `src-tauri/tauri.conf.json` 中的 `plugins.updater.pubkey` 相对应的签名密钥。工作流使用仓库 Secret `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`GITEE_TOKEN`，以及自动提供的 `GITHUB_TOKEN`。Windows 系统代码签名使用可选的 `WINDOWS_CERTIFICATE` 和 `WINDOWS_CERTIFICATE_PASSWORD`，与更新签名独立。Gitee Token 需对 `yyuchenn/bubblefish` 仓库具有代码和发行版附件写权限。
 
 发布 Release 后，桌面 workflow 构建 Windows x64 的 MSI、NSIS，以及 macOS ARM64 的 DMG 和 app 压缩包。Windows 先完成 Authenticode；macOS 完成最终压缩；随后调用锁定的 Tauri CLI `signer sign --app-version` 对最终字节生成 `.sig`。签名文件保留在 CI 暂存产物中，用于验签，不再作为公开 Release 附件上传。`createUpdaterArtifacts` 保持关闭，避免对后续还会改变的安装器提前签名。
 
-双平台成功后，复用的 `update-manifests.yml` 才开始发布。它使用 Node 的 Ed25519/BLAKE2b 校验原公钥、安装器内容及已签名的版本和文件名，并检查已公开的同名安装器与待发布内容一致，然后在 GitHub `updater` 分支提交 `releases/<tag>.json`，再上传安装器。归档包含 tag、版本、发布 commit，以及四种安装器的文件名、SHA-256 和签名（含 DMG），不包含安装器字节。相同 tag 的发布身份和安装器内容不可改变；同一安装器的有效既有签名可复用，不删除或覆盖历史归档及冲突的已发布文件。
+双平台成功后，复用的 `update-manifests.yml` 才开始发布。它使用配置的公钥验证安装器内容及签名绑定的版本和文件名，并检查已公开的同名安装器与待发布内容一致，然后在 GitHub `updater` 分支提交 `releases/<tag>.json`，再上传安装器。归档包含 tag、版本、发布 commit，以及四种安装器的文件名、SHA-256 和签名（含 DMG），不包含安装器字节。相同 tag 的发布身份和安装器内容不可改变；同一安装器的有效既有签名可复用，不删除或覆盖历史归档及冲突的已发布文件。
 
 Gitee 仓库只作为下载和更新镜像，不保存 GitHub 源码，也不要求两站同名 tag 指向相同 commit。流水线先在 Gitee 的 `updater` 分支归档签名，再镜像安装器至 Gitee Release；归档中的 `releaseCommit` 始终表示 GitHub 源码来源，不要求对应 Git 对象存在于 Gitee。新建 Gitee Release 时以 `updater` 为 `target_commitish`，已有同名 Release 和 tag 直接复用，不推送源码或改写 tag。Gitee 自动提供的 Source code 归档因此只包含该镜像 tag 对应的内容，不代表应用源码。
 
@@ -25,7 +25,7 @@ GitHub 和 Gitee Release 的每次安装器或插件附件上传，其总时限�
 
 请求失败时，日志在错误摘要后附带 JSON 诊断信息：`phase` 区分请求、HTTP 状态、JSON 解析或下载正文读取阶段；`method`、`url` 标识请求；附件上传另有 `attachmentName` 和 `attachmentSize`（原文件字节数）。`elapsedMs` 是当前尝试从发起请求到失败的耗时；`timeoutMs`、`headersTimeoutMs`、`bodyTimeoutMs` 和 `connectTimeoutMs` 分别表示总时限、响应头、响应体和连接超时。`attempt` 和 `maxAttempts` 表示当前尝试及上限，收到响应时另有 `status`。`causes` 保留异常链和聚合异常中的类型及原因码，例如 `TimeoutError`、`ECONNRESET`、`ENOTFOUND`、`UND_ERR_CONNECT_TIMEOUT` 或 `UND_ERR_HEADERS_TIMEOUT`。日志长度有限，不输出 URL 凭据及查询参数、请求头、文件内容、原始异常消息或响应正文；CLI 仅打印安全摘要。
 
-两站的安装器均验证成功后，才分别快进提交各自 `updater` 分支上的 `latest.json`，其平台条目继续内嵌签名，客户端更新接口不变。版本归档可以提前写入，但不会推进 `latest.json`。保留分支内其他文件，不强制推送。稳定版更新通用 Windows 键指向 NSIS，以使用 Tauri 自带的 MSI → NSIS 迁移，并兼容旧 NSIS；0.4.0 的 MSI、NSIS 客户端使用各自专用键。macOS 通用键和 app 专用键指向同一 app 压缩包。旧 MSI 迁移可能显示系统卸载确认；发布前需实机验证旧 MSI 与 NSIS 的升级、取消、文件关联和用户数据保留。
+两站的安装器均验证成功后，才分别快进提交各自 `updater` 分支上的 `latest.json`，平台条目内嵌签名。版本归档可以提前写入，更新清单继续指向已发布版本。发布过程保留分支内的其他文件。稳定版的 Windows 通用键指向 NSIS，支持 Tauri 提供的 MSI → NSIS 迁移和旧 NSIS 更新。当前 MSI 和 NSIS 客户端分别使用专用键。macOS 通用键和 app 专用键指向同一 app 压缩包。旧 MSI 迁移可能显示系统卸载确认。更新、取消、文件关联和用户数据保留的实机步骤见 [验收清单](../../docs/ACCEPTANCE.md)。
 
 默认源只推进稳定版，预发布版可以签名、归档和镜像，但不覆盖稳定清单。PR、push 和普通手动构建不发布更新源。共享发布锁与远端版本比较阻止旧任务回退新版。跨 GitHub/Gitee 无法同时提交：若第二站清单提交失败，第一站保持完整可用的新版、第二站保持原有版本，重试补齐即可。
 

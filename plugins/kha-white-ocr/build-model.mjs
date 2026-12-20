@@ -4,19 +4,19 @@ import { mkdir, open, readFile, stat } from 'node:fs/promises';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
+import { defaultModelDirectory, defaultModelPackage } from './model-paths.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = resolve(directory, '../..');
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const at = args.indexOf(name);
-  return at < 0 ? fallback : resolve(args[at + 1]);
+  if (at < 0) return fallback;
+  if (!args[at + 1] || args[at + 1].startsWith('--')) throw new Error(`${name} needs a value`);
+  return resolve(args[at + 1]);
 };
-const source = option(
-  '--model-dir',
-  resolve(root, 'legacy/plugins/kha-white-ocr-plugin/onnx_model'),
-);
-const destination = option('--out', join(root, 'dist/models/kha-white-manga-ocr-fp32.bfmodel'));
+const source = option('--model-dir', defaultModelDirectory);
+const destination = option('--out', defaultModelPackage);
 const manifest = JSON.parse(await readFile(join(directory, 'model-manifest.json'), 'utf8'));
 manifest.licenseText = await readFile(resolve(root, 'LICENSE'), 'utf8');
 const description = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);

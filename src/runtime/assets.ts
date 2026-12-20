@@ -58,25 +58,28 @@ export class AssetStore {
     const result: ImageDocument[] = [];
     for (const [index, picked] of files.entries()) {
       if (this.disposed) throw new Error('图片资源会话已关闭');
-      const file = picked.file ?? (await platform.readFile(picked.path!)).file!;
-      if (!imagePattern.test(file.name)) throw new Error(`不支持的图片：${file.name}`);
-      const info = await transport.probeImage(new Uint8Array(await file.arrayBuffer()));
+      const nativePath = platform.desktop ? picked.path : undefined;
+      const probe = nativePath && !picked.file ? picked.probe : undefined;
+      const file =
+        picked.file ?? (probe ? undefined : (await platform.readFile(picked.path!)).file);
+      const filename = file?.name ?? picked.name;
+      if (!imagePattern.test(filename)) throw new Error(`不支持的图片：${filename}`);
+      const info = probe ?? (await transport.probeImage(new Uint8Array(await file!.arrayBuffer())));
       const assetId = id();
-      const nativeUrl =
-        picked.path && platform.desktop ? await platform.imageUrl(picked.path) : undefined;
+      const nativeUrl = nativePath ? await platform.imageUrl(nativePath) : undefined;
       if (this.disposed) throw new Error('图片资源会话已关闭');
       const asset: Asset = {
         id: assetId,
-        url: nativeUrl ?? URL.createObjectURL(file),
+        url: nativeUrl ?? URL.createObjectURL(file!),
         file: nativeUrl ? undefined : file,
         path: picked.path,
-        filename: file.name,
+        filename,
       };
       this.assets.set(assetId, asset);
       const image: ImageDocument = {
         id: id(),
         assetId,
-        filename: file.name,
+        filename,
         width: info.width,
         height: info.height,
         checksum: `md5:${checksumKey(info.checksum)}`,

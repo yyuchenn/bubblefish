@@ -147,7 +147,6 @@
     open: '匹配项目图片',
     snapshots: '项目快照',
     settings: '设置',
-    export: '导出 LabelPlus',
     statistics: '项目统计',
   };
   let modal = $state<keyof typeof modalTitles | null>(null);
@@ -165,6 +164,10 @@
     candidates = $state<ImageDocument[]>([]),
     assignments = $state<Record<string, string>>({});
   let openImportSession: ReturnType<Workbench['beginImportSession']> | null = null;
+  const nativeCandidates = new Map<string, string>();
+  let hashMatching = $state(false),
+    hashMatchStatus = $state('');
+  let disposed = false;
   let snapshotList = $state<Snapshot[]>([]),
     recent = $state<string[]>([]);
   let sidebar = $state<'images' | 'settings' | 'search'>(layout.sidebar),
@@ -248,6 +251,11 @@
   const page = $derived(project?.images.findIndex((i) => i.id === $workbench.imageId) ?? -1);
   const allMatched = $derived(
     !!openDraft && openDraft.document.images.every((i) => !!assignments[i.id]),
+  );
+  const hashMatchPages = $derived(
+    openDraft?.document.images.filter(
+      (image) => !assignments[image.id] && /^[a-f0-9]{32}$/.test(checksumKey(image.checksum) ?? ''),
+    ) ?? [],
   );
   const tips = [
     `使用 ${platform.desktop ? mod : mod + (mac ? '⌥' : 'Alt+')}N 快速创建新项目`,
@@ -341,11 +349,12 @@
     if (target) canvas?.locate(target);
   }
   async function busy(operation: () => Promise<void>) {
+    if (working || disposed) return;
     working = true;
     try {
       await operation();
     } catch (error) {
-      workbench.notice(message(error));
+      if (!disposed) workbench.notice(message(error));
     } finally {
       working = false;
     }
@@ -392,8 +401,12 @@
   function releaseOpenImport() {
     openImportSession?.release();
     openImportSession = null;
+    nativeCandidates.clear();
+    hashMatching = false;
+    hashMatchStatus = '';
   }
   async function chooseOpen() {
+    if (working) return;
     popups.close('action');
     const file = await platform.pickProject();
     if (file) await openFile(file);
@@ -403,25 +416,93 @@
     popups.close('action');
     await busy(async () => {
       const draft = await workbench.parseProject(file);
+      if (disposed) return;
       releaseOpenImport();
-      openImportSession = workbench.beginImportSession();
+      const session = (openImportSession = workbench.beginImportSession());
       openDraft = draft;
       candidates = [];
       assignments = {};
       modal = 'open';
-      if (draft.path) {
-        const files = await platform.scanImages(draft.path);
-        if (files.length) await addCandidates(files);
-      }
-      if (!draft.document.images.length && !draft.warnings.length && !draft.forceSaveAs)
-        await completeOpen();
-      else if (
-        draft.path &&
+      if (platform.desktop && draft.path)
+        await matchProjectImages(draft.path, draft.document.images, 'exact');
+      if (
+        session === openImportSession &&
         !draft.warnings.length &&
         !draft.forceSaveAs &&
-        draft.document.images.every((i) => assignments[i.id])
+        (!draft.document.images.length ||
+          (draft.path && draft.document.images.every((image) => assignments[image.id])))
       )
         await completeOpen();
+    });
+  }
+  async function matchProjectImages(
+    projectPath: string,
+    pages: ImageDocument[],
+    mode: 'exact' | 'hash',
+  ) {
+    const session = openImportSession;
+    if (!session || !pages.length) return;
+    const matches = await platform.matchProjectImages(projectPath, pages, mode);
+    if (session !== openImportSession) return;
+
+    const keyed = matches.map((file) => ({
+      key: JSON.stringify([file.path, checksumKey(file.probe.checksum)]),
+      file,
+    }));
+    const fresh = new Map(
+      keyed.filter(({ key }) => !nativeCandidates.has(key)).map(({ key, file }) => [key, file]),
+    );
+    if (fresh.size) {
+      const images = await session.import([...fresh.values()]);
+      if (session !== openImportSession) return;
+      [...fresh.keys()].forEach((key, index) => nativeCandidates.set(key, images[index].assetId));
+      candidates = [...candidates, ...images];
+    }
+
+    const options = new Map<string, Set<string>>();
+    for (const { key, file } of keyed) {
+      const assetId = nativeCandidates.get(key)!;
+      for (const pageId of file.pageIds) {
+        const assets = options.get(pageId) ?? new Set<string>();
+        assets.add(assetId);
+        options.set(pageId, assets);
+      }
+    }
+    const next = { ...assignments };
+    let matched = 0;
+    let ambiguous = false;
+    for (const page of pages) {
+      if (next[page.id]) continue;
+      const assets = options.get(page.id);
+      if (assets?.size === 1) {
+        next[page.id] = [...assets][0];
+        matched++;
+      } else if (assets && assets.size > 1) {
+        ambiguous = true;
+      }
+    }
+    assignments = next;
+    return { matched, ambiguous };
+  }
+  async function matchMissingImages() {
+    const path = openDraft?.path;
+    const session = openImportSession;
+    if (!platform.desktop || !path || !session || !hashMatchPages.length) return;
+    await busy(async () => {
+      hashMatching = true;
+      hashMatchStatus = '';
+      try {
+        const result = await matchProjectImages(path, hashMatchPages, 'hash');
+        if (!result || session !== openImportSession) return;
+        hashMatchStatus = result.matched
+          ? `已按哈希匹配 ${result.matched} 页`
+          : '未找到可自动匹配的图片';
+        if (result.ambiguous) hashMatchStatus += '。有多张哈希相同的图片，请手动选择。';
+      } catch (error) {
+        if (session === openImportSession) hashMatchStatus = `哈希匹配失败：${message(error)}`;
+      } finally {
+        if (session === openImportSession) hashMatching = false;
+      }
     });
   }
   async function addCandidates(files: PickedFile[]) {
@@ -444,6 +525,7 @@
   }
   async function completeOpen() {
     if (!openDraft || !openDraft.document.images.every((i) => assignments[i.id])) return;
+    const session = openImportSession;
     const draft = openDraft;
     const document = {
       ...draft.document,
@@ -459,6 +541,7 @@
       }),
     };
     await workbench.finishOpen({ ...draft, document });
+    if (session !== openImportSession) return;
     releaseOpenImport();
     modal = null;
     openDraft = null;
@@ -503,10 +586,7 @@
         recent = await platform.recentFiles();
         break;
       case 'app.exportLabelplus':
-        if (project) {
-          await workbench.barrier();
-          modal = 'export';
-        }
+        await workbench.save(true, 'labelplus');
         break;
       case 'app.exportBundle':
         await workbench.exportBundle();
@@ -778,6 +858,7 @@
   }
   async function dropFiles(event: DragEvent) {
     event.preventDefault();
+    if (working) return;
     const files = picked(event.dataTransfer?.files ?? null);
     if (!files.length) return;
     if (modal === 'new') {
@@ -907,7 +988,6 @@
     void workbench.initialize();
     void plugins.initialize().catch((error) => workbench.notice(message(error)));
     void updater.initialize();
-    let disposed = false;
     void readTypstPreferences()
       .then((preferences) => {
         if (!disposed) typstPreferences = preferences;
@@ -1503,18 +1583,38 @@
           {openDraft.document.name} · 标注文件不包含图片，请关联原始漫画页。
         </p>
         {#each openDraft.warnings as warning}<p class="warning-note">{warning}</p>{/each}
-        <label class="upload-zone compact"
-          ><Icon name="folder" size={22} /><strong>选择对应图片</strong><input
-            aria-label="匹配图片"
-            type="file"
-            accept=".png,.jpg,.jpeg,.gif,.webp,.bmp"
-            multiple
-            onchange={(event) => {
-              const files = picked(event.currentTarget.files);
-              run(() => busy(() => addCandidates(files)));
-            }}
-          /></label
-        >
+        <div class="matching-actions">
+          <label class="upload-zone compact"
+            ><Icon name="folder" size={22} /><strong>选择对应图片</strong><input
+              aria-label="匹配图片"
+              type="file"
+              accept=".png,.jpg,.jpeg,.gif,.webp,.bmp"
+              multiple
+              disabled={working}
+              onchange={(event) => {
+                const files = picked(event.currentTarget.files);
+                run(() => busy(() => addCandidates(files)));
+              }}
+            /></label
+          >
+          {#if platform.desktop && openDraft.path && hashMatchPages.length}
+            <button
+              class="secondary-button"
+              disabled={working}
+              title="在项目所在文件夹中按哈希匹配缺失页"
+              onclick={() => run(matchMissingImages)}>哈希匹配</button
+            >
+          {/if}
+        </div>
+        {#if platform.desktop && openDraft.path}
+          <p
+            class="matching-status muted"
+            class:has-feedback={hashMatching || !!hashMatchStatus}
+            role="status"
+          >
+            {hashMatching ? '正在按哈希匹配…' : hashMatchStatus}
+          </p>
+        {/if}
         <div class="matching-list">
           {#each openDraft.document.images as required, index}<div>
               <span class:matched={!!assignments[required.id]} class="match-state"
@@ -1522,6 +1622,7 @@
               ><span>{index + 1}. {required.filename}</span><select
                 aria-label={`匹配 ${required.filename}`}
                 value={assignments[required.id] ?? ''}
+                disabled={working}
                 onchange={(event) =>
                   (assignments = { ...assignments, [required.id]: event.currentTarget.value })}
                 ><option value="">等待选择图片</option>{#each candidates as candidate}<option
@@ -1599,24 +1700,6 @@
             <dd>{statistics.totalCharacters}</dd>
           </div>
         </dl>
-      {:else if modal === 'export'}
-        <p class="modal-description">
-          矩形将按上边中点导出。Ruby
-          注音会以全角括号附在对应正文后，成为普通文本，例如「漫画（まんが）」。
-        </p>
-        <p class="muted text-sm">
-          导出不会改变项目的保存状态。遇到复杂 Typst 源码等无法转换的内容时，会提示对应页面与标记。
-        </p>
-        <div class="modal-footer">
-          <button class="secondary-button" onclick={() => (modal = null)}>取消</button><button
-            class="primary-button"
-            onclick={() =>
-              run(async () => {
-                modal = null;
-                await workbench.save(true, 'labelplus');
-              })}>导出 .txt</button
-          >
-        </div>
       {:else if modal === 'settings'}
         <SettingsTabs selected={settingsTab} onselect={selectSettingsTab}>
           {#snippet appearance()}

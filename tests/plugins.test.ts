@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
+import { version } from '../package.json';
 import { PluginManager } from '../src/runtime/plugins';
 import { readPluginPackage, validateManifest } from '../src/runtime/plugins/package';
 import { RpcPeer, decodeFrame, encodeFrame, type Packet } from '../src/runtime/plugins/rpc';
@@ -104,7 +105,7 @@ const host = {
   },
 };
 
-it('identifies Bubblefish 0.4.0 while keeping the plugin protocol at version 1', async () => {
+it('reports the Bubblefish release version and plugin protocol version 1', async () => {
   const observations = { handshakes: [] as unknown[] };
   const manager = new PluginManager(host, {
     storage: new MemoryStorage(manifest({ activationEvents: ['startup'] })),
@@ -114,7 +115,7 @@ it('identifies Bubblefish 0.4.0 while keeping the plugin protocol at version 1',
     await manager.initialize();
     await manager.enable('test.plugin');
     expect(observations.handshakes).toContainEqual(
-      expect.objectContaining({ hostVersion: '0.4.0', apiVersion: 1, pluginId: 'test.plugin' }),
+      expect.objectContaining({ hostVersion: version, apiVersion: 1, pluginId: 'test.plugin' }),
     );
   } finally {
     await manager.dispose();

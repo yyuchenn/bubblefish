@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
+import { defaultModelDirectory } from './model-paths.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = resolve(directory, '../..');
@@ -30,9 +31,7 @@ assert(target, 'rustc did not identify its native target');
 const packagePath = resolve(
   option('--package', join(root, 'dist/plugins', `kha-white-ocr-plugin-${target}.bfplugin`)),
 );
-const modelDirectory = resolve(
-  option('--models', join(root, 'legacy/plugins/kha-white-ocr-plugin/onnx_model')),
-);
+const modelDirectory = resolve(option('--models', defaultModelDirectory));
 const reportPath = resolve(option('--report', join(root, '.cache/kha-native-stdio-release.json')));
 const expected = '今日はいい天気ですね。';
 const expectedTokens = [2, 2, 1109, 2719, 897, 854, 854, 1847, 3139, 889, 875, 895, 829, 3];

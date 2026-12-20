@@ -1,11 +1,10 @@
 [workspace]
 members = ["crates/core", "crates/formats", "crates/wasm", "crates/plugin-protocol", "crates/plugin-sdk", "crates/typst-renderer", "src-tauri", "tools/typegen", "plugins/kha-white-ocr/rust"]
 default-members = ["crates/core", "crates/formats", "crates/plugin-protocol", "crates/plugin-sdk"]
-exclude = ["legacy"]
 resolver = "2"
 
 [workspace.package]
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license = "Apache-2.0"
 rust-version = "1.90"

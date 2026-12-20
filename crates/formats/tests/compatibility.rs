@@ -220,7 +220,7 @@ fn labelplus_rectangle_is_reduced_to_upper_edge_midpoint() {
 }
 
 #[test]
-fn multiline_translation_preserves_blank_lines_and_empty_text() {
+fn labelplus_roundtrip_discards_only_trailing_newlines() {
     let mut document = import_project(
         include_bytes!("fixtures/legacy.lp"),
         Format::Labelplus,
@@ -228,14 +228,56 @@ fn multiline_translation_preserves_blank_lines_and_empty_text() {
     )
     .unwrap()
     .document;
-    for source in ["", "\n", "a\n\n", "\n前\n\n后\n", "emoji 👩‍💻 é"] {
+    for (source, expected) in [
+        ("", ""),
+        ("\n", ""),
+        ("a\n\n", "a"),
+        ("\n前\n\n后\n", "\n前\n\n后"),
+        ("emoji 👩‍💻 é", "emoji 👩‍💻 é"),
+    ] {
         document.images[0].markers[0].translation = parse_legacy_text(source);
         let bytes = export_project(&document, Format::Labelplus).unwrap();
         let imported = import_project(&bytes, Format::Labelplus, "test".into()).unwrap();
         assert_eq!(
             imported.document.images[0].markers[0].translation,
-            document.images[0].markers[0].translation
+            parse_legacy_text(expected)
         );
+    }
+}
+
+#[test]
+fn labelplus_discards_separator_newlines_at_each_marker_boundary() {
+    let source = concat!(
+        "1,0\n-\ninside+vertical\n-\n",
+        ">>>>>>>>[first.png]<<<<<<<<\n",
+        "----------------[1]----------------[0,0,1]\n",
+        "\n前\n\n后 \t\n",
+        "----------------[2]----------------[0,0,1]\n",
+        "第二个标记\n\n\n",
+        "----------------[3]----------------[0,0,1]\n",
+        "换页前的标记\n\n\n",
+        ">>>>>>>>[second.png]<<<<<<<<\n",
+        "----------------[1]----------------[0,0,1]\n",
+        "文件末尾的标记\n\n\n",
+    );
+    let crlf = source.replace('\n', "\r\n");
+    let expected = [
+        "\n前\n\n后 \t",
+        "第二个标记",
+        "换页前的标记",
+        "文件末尾的标记",
+    ];
+
+    for source in [source, crlf.as_str()] {
+        let result = import_project(source.as_bytes(), Format::Labelplus, "test".into()).unwrap();
+        let translations: Vec<_> = result
+            .document
+            .images
+            .into_iter()
+            .flat_map(|image| image.markers)
+            .map(|marker| marker.translation)
+            .collect();
+        assert_eq!(translations, expected.map(parse_legacy_text));
     }
 }
 

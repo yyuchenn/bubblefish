@@ -1,6 +1,6 @@
-# Bubblefish 0.4.0
+# Bubblefish 0.4.1
 
-跨平台的漫画汉化标注工具，使用 Tauri 2、Svelte 5、Tailwind CSS 4，以及原生和 WASM 共用的 Rust 文档核心。本仓库根目录是正式的 0.4.0；原版 0.3.0 源码归档在 [legacy/](legacy/ARCHIVE.md)，用于核对功能、交互及文件协议。
+跨平台的漫画汉化标注工具，使用 Tauri 2、Svelte 5、Tailwind CSS 4，以及原生和 WASM 共用的 Rust 文档核心。
 
 支持新建与打开多个项目、图片添加/删除/排序、点和矩形标记、格式化翻译、项目内查找替换、撤销重做、BF 保存、LabelPlus 导出、本地自动快照，以及可安装的 OCR、翻译和自定义面板插件。桌面和网页共用界面与业务命令；图片继续作为外部文件保存，`.bf` 不打包图片。
 
@@ -44,23 +44,25 @@ $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.cache/ms-playwright'
 npx playwright install chromium webkit
 ```
 
-在其他 shell 中同样将 `PLAYWRIGHT_BROWSERS_PATH` 指向本目录下的 `.cache/ms-playwright` 后安装。Chromium 执行完整浏览器测试；WebKit 执行 `canvas-hover.spec.ts`，覆盖悬浮气泡排版与点标记定位。Safari 与 macOS 桌面版的合成画面抖动仍需实机视觉验收。
+在其他 shell 中同样将 `PLAYWRIGHT_BROWSERS_PATH` 指向本目录下的 `.cache/ms-playwright` 后安装。Chromium 运行完整浏览器套件。WebKit 覆盖画布操作、悬浮气泡与标记定位。实机检查见 [验收清单](docs/ACCEPTANCE.md)。
 
 npm 与 Cargo 分别使用本目录的独立锁文件。构建脚本在首个失败处停止；WASM 按源文件内容缓存。网页开发时监听 Rust 源码，重新构建成功后刷新页面；桌面开发直接链接原生核心。
 
-网页产物可部署到普通静态站点，使用 ES module 和单线程 WASM，不需要跨源隔离响应头。通过 HTTP(S) 提供 `dist/web/`，不要直接以 `file://` 打开。正式 GitHub Actions 从根目录构建网页、Windows x64、macOS ARM64 和新版插件包；Cloudflare 部署说明见 [deploy/cloudflare](deploy/cloudflare/README.md)。发布标签必须与应用版本一致，例如 `v0.4.0`。历史验收范围见 [验收记录](docs/ACCEPTANCE.md)。
+网页产物使用 ES module 和单线程 WASM，可通过 HTTP(S) 部署 `dist/web/`。GitHub Actions 构建网页、Windows x64 和 macOS ARM64 安装包以及插件包。发布标签必须与应用版本一致，例如 `v0.4.1`。静态站点部署见 [Cloudflare 部署说明](deploy/cloudflare/README.md)。
 
-桌面 0.4.0 沿用原版的 `com.yyuchenn.bubblefish` 安装身份，Windows 使用全机安装模式。首次安装可下载对应平台安装包；Windows x64、macOS ARM64 桌面版支持自动更新，更新包沿用原版公钥验签。浏览器和桌面均不自动迁移 next 原型的设置、快照、插件或模型，旧数据保留，已有 BF 项目仍可打开；插件和模型需重新安装、导入。
+桌面安装身份为 `com.yyuchenn.bubblefish`，Windows 使用全机安装模式。Windows x64 和 macOS ARM64 正式安装版支持自动更新，安装包使用应用内置的公钥验签。
 
 “设置 → 更新”提供手动检查、下载及安装重启，也可从菜单中的“检查更新”进入。默认每 24 小时自动检查、后台下载，并在正常退出且完成未保存确认后安装；三个开关可独立修改。Gitee 优先，源不可用时回退 GitHub，界面显示实际下载来源。下载进度与签名校验独立显示，编辑过程中不安装。网页提供发布记录入口，下一次打开使用已部署版本。
 
 已验证的安装包保存在应用本地缓存中，重启后重新验签恢复；取消退出、取消保存或保存失败都不会启动安装。安装失败保留项目并恢复编辑，可重试或跳过更新退出。开发构建及裸可执行程序仅检查更新。安装器启动后被取消时，下次启动依据实际运行版本判断是否更新完成。
 
-更新签名、GitHub/Gitee 镜像和清单发布见 [更新发布说明](deploy/updater/README.md)。原版 0.3.0 仍使用旧客户端的安装逻辑，服务器无法替它补上新版的保存保护；旧版 Windows 通用更新通过 NSIS 承接旧 MSI/NSIS 安装，新版按自身安装类型更新。
+Windows 通用更新通道使用 NSIS，支持从旧 MSI 和 NSIS 安装更新。当前 MSI 和 NSIS 安装分别使用专用更新通道。安装包签名、GitHub/Gitee 镜像和清单发布见 [更新发布说明](deploy/updater/README.md)。
 
 ## 使用
 
-新建时输入名称并选择或拖入图片，可预览、自然排序、手动调整顺序和移除图片。打开 BF 或 LabelPlus 后关联原图；桌面会先寻找项目同目录的图片，网页需选择文件。缺图时停留在匹配界面，所有页面关联完成后才加入工作区。图片名称与校验值用于辅助匹配，支持旧版带 `md5:` 前缀的校验值。
+新建时输入名称并选择或拖入图片，可预览、自然排序、手动调整顺序和移除图片。打开 BF 或 LabelPlus 时，桌面按项目记录的文件名直接在同目录查找图片。页面有校验值时同时核对 MD5，支持 `md5:` 前缀。LabelPlus 等缺少校验值的页面按文件名匹配。
+
+桌面项目仍有带校验值的缺页时，可点击“哈希匹配”扫描项目所在目录，按 MD5 查找改名的图片。匹配结果有多张候选时可手动选择。网页需要手动选择或拖入原图，桌面也可以用同样方式补图。所有页面关联完成后才加入工作区。
 
 画布点击创建点，拖动创建矩形；小范围拖动按点处理。选中后输入翻译，支持加粗、斜体、删除线、着重点，以及复杂背景/覆盖文字和横排属性。标记编号与翻译列表顺序一致。
 
@@ -105,11 +107,11 @@ Kha White OCR 支持网页单线程 WASM 和 macOS ARM64 原生推理，另提�
 
 [DeepSeek 翻译](plugins/deepseek-translation/README.md) 提供网页／桌面共用的在线翻译插件，支持 API Key、自定义系统与用户提示词，以及 HTTPS OpenAI 兼容地址。执行 `npm run plugin:deepseek:build` 生成安装包，在插件设置面板配置后即可通过现有“机器翻译”工作流使用。
 
-打开“设置 → 插件”，选择本地 `.bfplugin` 或 `.zip` 包安装。安装后点击“启用”；普通插件在首次调用其 OCR、翻译、命令或面板时启动。管理界面可编辑插件声明的配置、运行命令、打开面板、查看日志、停用或卸载插件。启用状态与配置会在本机保留；自动化插件还可通过 `activationEvents` 声明启动或公开事件触发。0.4.0 使用独立版本化的插件协议，旧版原生动态库需要按新 SDK 迁移。
+打开“设置 → 插件”，选择本地 `.bfplugin` 或 `.zip` 包安装。点击“启用”后，普通插件在首次调用其 OCR、翻译、命令或面板时启动。管理界面可编辑插件声明的配置、运行命令、打开面板、查看日志、停用或卸载插件。启用状态与配置会在本机保留。自动化插件还可通过 `activationEvents` 在启动时或收到公开事件后运行。
 
-画布下方提供可调整高度的底部面板，首次默认展开，可从标题栏开关或“视图”菜单收起、展开。开关、高度和选中 Tab 会在本机保留。内置“OCR 与机器翻译”Tab；插件可通过面板的 `location: "bottom"` 声明注册多个自定义 Tab，启用后自动列出、首次选中才加载。切换 Tab 或收起底栏保留页面输入和运行中的任务。省略位置的旧插件面板继续使用弹窗，声明及生命周期见 [底部多 Tab 页面](docs/PLUGINS.md#底部多-tab-页面)。
+画布下方提供可调整高度的底部面板，首次默认展开，可从标题栏开关或“视图”菜单收起、展开。开关、高度和选中 Tab 会在本机保留。底部面板内置“OCR 与机器翻译”Tab，插件可通过面板的 `location: "bottom"` 声明注册多个自定义 Tab，启用后自动列出、首次选中才加载。切换 Tab 或收起底栏保留页面输入和运行中的任务。面板省略位置时使用弹窗。声明及生命周期见 [底部多 Tab 页面](docs/PLUGINS.md#底部多-tab-页面)。
 
-插件面板在网页和桌面跟随软件的海洋、果实和夜间主题，同步文字、背景、字体及基础控件。宿主更新后，已安装的旧面板也会生效，无需卸载插件或重新导入模型。切换主题不会重载面板，未保存输入和正在导入的模型保持连续；主题初始化超过 5 秒时可点击“重试加载”。主题仅属于界面状态，不写入项目、插件配置或历史。开发用法见 [面板主题变量](docs/PLUGINS.md#主题与基础样式)。
+插件面板在网页和桌面跟随软件的海洋、果实和夜间主题，同步文字、背景、字体及基础控件。切换主题时保留未保存输入和正在导入的模型。主题初始化超过 5 秒时可点击“重试加载”。开发用法见 [面板主题变量](docs/PLUGINS.md#主题与基础样式)。
 
 底部面板的“OCR 与机器翻译”Tab 提供插件选择。选中标记后选择 OCR 插件并点击“识别原文”；矩形使用对应图像区域，点使用附近的局部区域。勾选“整页标记”会逐项处理当前页已有标记，不会自动检测或创建新标记。关闭右侧翻译面板后，底部工具仍可独立使用。
 
@@ -129,18 +131,14 @@ npm run plugin:pack -- examples/plugins/history-inspector
 npm run plugin:pack -- examples/plugins/edit-guard
 ```
 
-产物位于 `dist/plugins/`。工具箱 ID `example.document-toolbox` 和版本 `0.1.0` 保持不变；已经安装过旧工具箱的用户需要先卸载，再安装重新打包的插件，才能获得底部 Tab 与新的选择、草稿行为。
+产物位于 `dist/plugins/`。替换已安装的示例时，先卸载现有插件，再安装重新打包的插件。
 
 Rust SDK 的双端示例通过 `node crates/plugin-sdk/examples/build-example.mjs` 构建，输出 `.cache/plugin-sdk-example/example.echo.bfplugin`；其中 OCR 仅返回收到的图片字节数。包格式、开发接口及更多用法见 [插件文档](docs/PLUGINS.md)、[示例说明](examples/plugins/README.md) 和 [Rust SDK](crates/plugin-sdk/README.md)。
-
-Rust SDK 的 echo 示例已在当前开发主机完成原生 stdio 和真实 WASM 的握手、注册、图片二进制、进度及翻译烟测。这些检查不代表真实 ONNX 模型的兼容性、速度或所有操作系统的桌面 UI 已通过验收。
-
-2026-10-28 的本地验证已通过：14 个核心测试、17 个格式测试、28 个前端单元测试、6 个宿主/图片探测测试和 28 个 Chromium/WASM 场景。300 页、每页 50 标记的真实 UI 场景也已通过。Windows 原生烟测已确认最小化/最大化/还原、标题栏双击、新建项目、未保存确认与取消保存，以及原生保存后干净退出；真实拖动、安装后的系统文件关联及 macOS/Linux 实机仍需补验。跨平台标题栏夹具截图不代表对应 OS 实机，完整结果见 [验证记录](docs/ACCEPTANCE.md)。
 
 ## 文件兼容与扩展
 
 BF 保持 1.0 的 gzip/tar + JSON 协议。标记的 `text` 字段原样保存 Typst snippet，所有 BF 文件中的译文统一按 Typst 解释。LabelPlus 接受 UTF-8 BOM 和常见换行，导出 UTF-8、CRLF 和连续编号。导出 LabelPlus 时，Ruby 注音会以全角括号附在对应正文后，例如 `漫画（まんが）`。复杂 Typst 源码等无法转换的内容会报告具体标记。未知扩展导入会报告并要求另存。
 
-插件通过文档投影、公开命令和宿主能力扩展应用，沿用同一历史和校验机制；词库和 PWA 暂未实现。结构与不变量见 [ARCHITECTURE.md](ARCHITECTURE.md)，完整手动检查见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+插件通过文档投影、公开命令和宿主能力扩展应用，沿用同一历史和校验机制。结构与维护约定见 [架构说明](ARCHITECTURE.md)。
 
 源码与资源许可参见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和 [资源来源说明](src-tauri/resources/ASSETS.md)。

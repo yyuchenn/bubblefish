@@ -7,4 +7,3 @@ src/wasm/
 src-tauri/gen/
 Cargo.lock
 package-lock.json
-legacy/

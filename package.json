@@ -1,6 +1,6 @@
 {
   "name": "bubblefish",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "packageManager": "npm@11.20.0",
   "type": "module",

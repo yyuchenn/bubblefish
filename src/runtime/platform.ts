@@ -1,11 +1,20 @@
+import type { ImageDocument } from '../generated/core';
+import type { ImageProbe } from './transports';
+
 /** Native paths are lazy: choosing a 300-page directory does not load 300 images. */
 export interface PickedFile {
   name: string;
   path?: string;
   file?: File;
+  probe?: ImageProbe;
 }
 export interface LoadedFile extends PickedFile {
   file: File;
+}
+export interface MatchedProjectImage extends PickedFile {
+  path: string;
+  probe: ImageProbe;
+  pageIds: string[];
 }
 export interface SaveOptions {
   suggestedName: string;
@@ -125,11 +134,18 @@ export const platform = {
     const name = basename(path);
     return { path, name, file: new File([bytes], name, { type: mime(name) }) };
   },
-  async scanImages(projectPath: string): Promise<PickedFile[]> {
+  async matchProjectImages(
+    projectPath: string,
+    pages: readonly Pick<ImageDocument, 'id' | 'filename' | 'checksum'>[],
+    mode: 'exact' | 'hash',
+  ): Promise<MatchedProjectImage[]> {
     if (!__DESKTOP__) return [];
     const { invoke } = await native();
-    const paths = await invoke<string[]>('platform_scan_images', { projectPath });
-    return paths.map((path) => ({ path, name: basename(path) }));
+    return invoke<MatchedProjectImage[]>('platform_match_project_images', {
+      projectPath,
+      pages: pages.map(({ id, filename, checksum }) => ({ id, filename, checksum })),
+      mode,
+    });
   },
   async imageUrl(path: string): Promise<string> {
     if (!__DESKTOP__) throw new Error('Use URL.createObjectURL for browser files');

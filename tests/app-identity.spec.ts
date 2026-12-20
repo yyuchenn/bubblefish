@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import appManifest from '../package.json' with { type: 'json' };
 
 test('shows the Bubblefish identity and release version throughout the workspace', async ({
   page,
@@ -18,7 +19,9 @@ test('shows the Bubblefish identity and release version throughout the workspace
   await header.getByRole('button', { name: '设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
   await settings.getByRole('tab', { name: '更新' }).click();
-  await expect(settings.getByRole('tabpanel', { name: '更新' })).toContainText('当前版本 0.4.0');
+  await expect(settings.getByRole('tabpanel', { name: '更新' })).toContainText(
+    `当前版本 ${appManifest.version}`,
+  );
 });
 
 test('uses fresh canonical stores while leaving the previous next databases intact', async ({
