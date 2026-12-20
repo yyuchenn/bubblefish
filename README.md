@@ -1,6 +1,6 @@
-# Bubblefish 0.4.0
+# Bubblefish 0.4.1
 
-跨平台的漫画汉化标注工具，使用 Tauri 2、Svelte 5、Tailwind CSS 4，以及原生和 WASM 共用的 Rust 文档核心。本仓库根目录是正式的 0.4.0；原版 0.3.0 源码归档在 [legacy/](legacy/ARCHIVE.md)，用于核对功能、交互及文件协议。
+跨平台的漫画汉化标注工具，使用 Tauri 2、Svelte 5、Tailwind CSS 4，以及原生和 WASM 共用的 Rust 文档核心。当前应用版本为 0.4.1。原版 0.3.0 源码归档在 [legacy/](legacy/ARCHIVE.md)，用于核对功能、交互及文件协议。
 
 支持新建与打开多个项目、图片添加/删除/排序、点和矩形标记、格式化翻译、项目内查找替换、撤销重做、BF 保存、LabelPlus 导出、本地自动快照，以及可安装的 OCR、翻译和自定义面板插件。桌面和网页共用界面与业务命令；图片继续作为外部文件保存，`.bf` 不打包图片。
 
@@ -48,7 +48,7 @@ npx playwright install chromium webkit
 
 npm 与 Cargo 分别使用本目录的独立锁文件。构建脚本在首个失败处停止；WASM 按源文件内容缓存。网页开发时监听 Rust 源码，重新构建成功后刷新页面；桌面开发直接链接原生核心。
 
-网页产物可部署到普通静态站点，使用 ES module 和单线程 WASM，不需要跨源隔离响应头。通过 HTTP(S) 提供 `dist/web/`，不要直接以 `file://` 打开。正式 GitHub Actions 从根目录构建网页、Windows x64、macOS ARM64 和新版插件包；Cloudflare 部署说明见 [deploy/cloudflare](deploy/cloudflare/README.md)。发布标签必须与应用版本一致，例如 `v0.4.0`。历史验收范围见 [验收记录](docs/ACCEPTANCE.md)。
+网页产物可部署到普通静态站点，使用 ES module 和单线程 WASM，不需要跨源隔离响应头。通过 HTTP(S) 提供 `dist/web/`，不要直接以 `file://` 打开。正式 GitHub Actions 从根目录构建网页、Windows x64、macOS ARM64 和新版插件包；Cloudflare 部署说明见 [deploy/cloudflare](deploy/cloudflare/README.md)。发布标签必须与应用版本一致，例如 `v0.4.1`。历史验收范围见 [验收记录](docs/ACCEPTANCE.md)。
 
 桌面 0.4.0 沿用原版的 `com.yyuchenn.bubblefish` 安装身份，Windows 使用全机安装模式。首次安装可下载对应平台安装包；Windows x64、macOS ARM64 桌面版支持自动更新，更新包沿用原版公钥验签。浏览器和桌面均不自动迁移 next 原型的设置、快照、插件或模型，旧数据保留，已有 BF 项目仍可打开；插件和模型需重新安装、导入。
 

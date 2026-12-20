@@ -1,6 +1,6 @@
 # Local build orchestration
 
-All commands run from the repository root for Bubblefish 0.4.0. The original
+All commands run from the repository root for Bubblefish 0.4.1. The original
 0.3.0 workspace is archived under `legacy/` and is not part of these commands.
 `npm ci` installs the locked npm
 dependencies; Rust dependencies are pinned by the independent `Cargo.lock`.
@@ -18,7 +18,7 @@ Install stable Rust and the `wasm32-unknown-unknown` target before web developme
 - `node scripts/run.mjs check:wasm` checks the actual stable Rust WASM target.
 - `npm run check:identity` checks npm, lockfile, Tauri and Cargo names/versions and
   ensures the archived workspace is excluded. Release validation additionally uses
-  `node scripts/check-identity.mjs --tag v0.4.0`.
+  `node scripts/check-identity.mjs --tag v0.4.1`.
 - `npm run test:pipeline` runs signature, release asset, mirror and Git history tests
   with temporary test keys and local/mock remotes. It does not publish a release.
 - `node scripts/publish-plugins.mjs --tag <published-tag> --artifacts <directory>` publishes

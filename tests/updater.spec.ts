@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import appManifest from '../package.json' with { type: 'json' };
 
 const section = (page: Page) => page.getByRole('region', { name: '软件更新' });
 const calls = (page: Page) => page.getByRole('list', { name: '原生调用记录' });
@@ -90,7 +91,7 @@ test('browser settings provide release information without native update control
   page,
 }) => {
   await page.goto('/tests/fixtures/updater/index.html?browser');
-  await expect(section(page)).toContainText('当前版本 0.4.0');
+  await expect(section(page)).toContainText(`当前版本 ${appManifest.version}`);
   await expect(section(page).getByRole('link', { name: '查看发布记录' })).toHaveAttribute(
     'href',
     'https://github.com/yyuchenn/bubblefish/releases',

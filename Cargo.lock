@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -417,7 +417,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bubblefish-core",
  "bubblefish-formats",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-formats"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bubblefish-core",
  "flate2",
@@ -466,7 +466,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-plugin-protocol"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-plugin-sdk"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bubblefish-plugin-protocol",
  "js-sys",
@@ -488,7 +488,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-typegen"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bubblefish-core",
  "bubblefish-plugin-protocol",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-typst-renderer"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "comemo",
  "serde",
@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "bubblefish-wasm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bubblefish-core",
  "bubblefish-formats",
