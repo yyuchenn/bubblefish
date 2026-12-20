@@ -392,6 +392,9 @@ test('bottom original editing and translation work independently of the right pa
   await closeCenter(dialog);
   const bounds = await createProjectMarker(page);
   await page.mouse.click(bounds.x + bounds.width * 0.7, bounds.y + bounds.height * 0.6);
+  await expect(page.getByRole('group', { name: '标记译文 2', exact: true })).toHaveClass(
+    /\bselected\b/,
+  );
   const firstMarker = page.getByRole('button', { name: '翻译项 1', exact: true });
   await firstMarker.click();
   await expect(page.getByRole('group', { name: '标记译文 1', exact: true })).toHaveClass(
